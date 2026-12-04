@@ -1,8 +1,9 @@
 package models;
 
-
 // lo unico que se cambio de producto es que ahora es abtracta para no tener que estra creando un objeto cada vez que se necesite
-public abstract class Producto {
+public abstract class Producto implements Ficha {
+
+
 
     public static final String[] CATEGORIAS = {
             "PROTECCION", "ANTICAIDAS", "HARDWARE_CONEXION", "HERRAMIENTAS"

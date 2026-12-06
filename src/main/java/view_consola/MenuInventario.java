@@ -1,4 +1,4 @@
-package view;
+package view_consola;
 
 import controller.Inventario;
 import models.Producto;
@@ -97,25 +97,25 @@ public class MenuInventario {
                     System.out.println(" NÚMERO INVÁLIDO"); }
                 else{
                     System.out.println(matriz[i][j]);}
-                    break;
+                break;
             case 1:
 
-        int id = consola.leerEntero("Ingrese el ID del producto:");
-        Producto p = inventario.buscarProducto(id);
+                int id = consola.leerEntero("Ingrese el ID del producto:");
+                Producto p = inventario.buscarProducto(id);
 
-        if (p == null) {
-            System.out.println("No existe un producto con ID " + id + ".");
-            return;
-        }
-        System.out.println("\n" + p.getNombre() + " (ID " + p.getId() + ")"
-                + (p.isActivo() ? "" : "  [RETIRADO]"));
-        System.out.println("Precio: " + Consola.dinero(p.getPrecio()) + " | Unidades: " + p.getCantidad());
-        System.out.println(p.fichaTecnica());
+                if (p == null) {
+                    System.out.println("No existe un producto con ID " + id + ".");
+                    return;
+                }
+                System.out.println("\n" + p.getNombre() + " (ID " + p.getId() + ")"
+                        + (p.isActivo() ? "" : "  [RETIRADO]"));
+                System.out.println("Precio: " + Consola.dinero(p.getPrecio()) + " | Unidades: " + p.getCantidad());
+                System.out.println(p.fichaTecnica());
 
-        break;
+                break;
 
-        default:
-            System.out.println("INGRESA UNA OPCIÓN VÁLIDA");}
+            default:
+                System.out.println("INGRESA UNA OPCIÓN VÁLIDA");}
     }
 
     private void agregarProducto() {

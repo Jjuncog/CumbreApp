@@ -1,4 +1,4 @@
-package view;
+package view_consola;
 
 import controller.FinalizarDia;
 

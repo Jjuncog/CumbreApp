@@ -1,4 +1,4 @@
-package view;
+package view_consola;
 
 import controller.Inventario;
 import controller.Ventas;
@@ -83,7 +83,7 @@ public class MenuVentas {
         System.out.printf("TOTAL A PAGAR: %37s%n", Consola.dinero(granTotal));
         System.out.println("==========================================================\n");
     }
-    
+
     private void registrarCorreccion() {
         int idProducto = consola.leerEntero("Ingrese el ID del producto:");
         int cantidad = consola.leerEntero("Ingrese la cantidad que debe corregirse (si ingresó 5 y eran 3 ingrese 2):");

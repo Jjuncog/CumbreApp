@@ -1,0 +1,12 @@
+view_consola\MenuPrincipal.class
+view\UiFactory.class
+view\VistaPrestamos.class
+view_consola\MenuPrestamos.class
+view\VistaInventario.class
+view_consola\MenuFinalizarDia.class
+view\VistaVentas.class
+view_consola\Consola.class
+view\VistaFinalizarDia.class
+view_consola\MenuVentas.class
+view_consola\MenuInventario.class
+models\Ficha.class

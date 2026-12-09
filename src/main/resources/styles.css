@@ -172,6 +172,37 @@
     -fx-background-color: -bg-main;
 }
 
+.tab-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 14;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.tab-btn:hover {
+    -fx-background-color: -btn-hover;
+    -fx-text-fill: -text-primary;
+}
+
+.tab-btn-active {
+    -fx-background-color: -bg-input;
+    -fx-text-fill: -text-primary;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.total-box {
+    -fx-background-color: -bg-card;
+    -fx-background-radius: 10;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+
 .table-row-cell:selected {
     -fx-background-color: -accent-red;
     -fx-text-fill: #ffffff;

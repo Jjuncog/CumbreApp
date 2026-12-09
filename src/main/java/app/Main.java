@@ -15,6 +15,12 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.util.Duration;
 import view.*;
+import comp.ExcelManager;
+import comp.ProductosExcel;
+import comp.VentasExcel;
+import controller.Inventario;
+import controller.Ventas;
+import java.nio.file.Path;
 
 import java.io.InputStream;
 import java.util.Objects;
@@ -36,7 +42,9 @@ public class Main extends Application {
     private Image splashLogoOscuro; // Logo completo para la pantalla de carga
     private Image menuLogoOscuro;   // Triángulo blanco para fondo oscuro y barra de tareas
     private Image menuLogoClaro;    // Triángulo negro para fondo claro
-
+    private Inventario inventarioController;
+    private Ventas ventasController;
+    
     @Override
     public void start(Stage primaryStage) {
         this.mainStage = primaryStage;
@@ -123,6 +131,13 @@ public class Main extends Application {
     }
 
     private void iniciarVentanaPrincipal() {
+        Path rutaExcel = Path.of("Data", "cumbreApp.xlsx");
+        ExcelManager excelManager = new ExcelManager(rutaExcel);
+        ProductosExcel productosExcel = new ProductosExcel(excelManager);
+        VentasExcel ventasExcel = new VentasExcel(excelManager);
+        inventarioController = new Inventario(productosExcel);
+        ventasController = new Ventas(inventarioController, ventasExcel);
+        
         rootLayout = new BorderPane();
         rootLayout.getStyleClass().addAll("root-pane", "dark-theme");
 
@@ -177,7 +192,7 @@ public class Main extends Application {
         sideMenu.setPadding(new Insets(18, 14, 18, 14));
 
         Button navInventario = crearBotonMenu("📦  Catálogo e Inventario", () -> cambiarVista("Catálogo e Inventario", new VistaInventario().getView()));
-        Button navVentas     = crearBotonMenu("💳  Menú de Ventas", () -> cambiarVista("Menú de Ventas", new VistaVentas().getView()));
+        Button navVentas     = crearBotonMenu("💳  Menú de Ventas", () -> cambiarVista("Menú de Ventas", new VistaVentas(ventasController, inventarioController).getView()));
         Button navPrestamos  = crearBotonMenu("🧗  Menú de Préstamos", () -> cambiarVista("Menú de Préstamos", new VistaPrestamos().getView()));
         Button navFinalizar  = crearBotonMenu("📊  Finalizar Día", () -> cambiarVista("Finalizar Día", new VistaFinalizarDia().getView()));
 

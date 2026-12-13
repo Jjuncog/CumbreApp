@@ -6,7 +6,7 @@
     -bg-header: #111114;
     -bg-card: #18181b;
     -bg-input: #27272a;
-    -border-color: #27272a;
+    -border-color: #3f3f46;
     -text-primary: #fafafa;
     -text-muted: #a1a1aa;
     -accent-gold: #f7be57;
@@ -100,7 +100,7 @@
     -fx-font-size: 13px;
 }
 
-/* --- BOTONES E INPUTS --- */
+/* --- BOTONES --- */
 .icon-btn, .theme-toggle {
     -fx-background-color: -bg-card;
     -fx-text-fill: -text-primary;
@@ -133,13 +133,62 @@
     -fx-cursor: hand;
 }
 
-.text-field, .combo-box {
+/* --- CAMPOS DE TEXTO, TEXTAREA Y COMBOBOX --- */
+.text-field {
+    -fx-background-color: -bg-input;
+    -fx-text-fill: -text-primary;
+    -fx-prompt-text-fill: -text-muted;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 8 10;
+}
+
+.text-area {
     -fx-background-color: -bg-input;
     -fx-text-fill: -text-primary;
     -fx-border-color: -border-color;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
-    -fx-padding: 8 10;
+}
+
+.text-area .content {
+    -fx-background-color: -bg-input;
+    -fx-background-radius: 8;
+}
+
+.combo-box {
+    -fx-background-color: -bg-input;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 4 6;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -text-primary;
+}
+
+.combo-box .arrow {
+    -fx-background-color: -text-primary;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: -bg-card;
+    -fx-border-color: -border-color;
+}
+
+.combo-box-popup .list-view .list-cell {
+    -fx-background-color: -bg-card;
+    -fx-text-fill: -text-primary;
+    -fx-padding: 8 12;
+}
+
+.combo-box-popup .list-view .list-cell:hover,
+.combo-box-popup .list-view .list-cell:selected {
+    -fx-background-color: -accent-red;
+    -fx-text-fill: #ffffff;
 }
 
 .label {
@@ -154,13 +203,18 @@
     -fx-background-radius: 8;
 }
 
-.table-view .column-header-background {
+.table-view .column-header-background,
+.table-view .column-header,
+.table-view .filler {
     -fx-background-color: -bg-sidebar;
+    -fx-border-color: transparent -border-color -border-color transparent;
+    -fx-border-width: 0 1 1 0;
 }
 
 .table-view .column-header .label {
-    -fx-text-fill: -text-muted;
+    -fx-text-fill: -text-primary;
     -fx-font-weight: bold;
+    -fx-padding: 8 6;
 }
 
 .table-row-cell {
@@ -172,7 +226,47 @@
     -fx-background-color: -bg-main;
 }
 
-.table-row-cell:selected {
+.table-cell {
+    -fx-text-fill: -text-primary;
+    -fx-border-color: transparent -border-color transparent transparent;
+    -fx-border-width: 0 0.5 0 0;
+    -fx-padding: 6 8;
+}
+
+.table-row-cell:selected,
+.table-row-cell:selected .table-cell {
     -fx-background-color: -accent-red;
     -fx-text-fill: #ffffff;
+}
+
+/* --- PESTAÑAS Y TOTALES --- */
+.tab-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 14;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.tab-btn:hover {
+    -fx-background-color: -btn-hover;
+    -fx-text-fill: -text-primary;
+}
+
+.tab-btn-active {
+    -fx-background-color: -bg-input;
+    -fx-text-fill: -text-primary;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.total-box {
+    -fx-background-color: -bg-card;
+    -fx-background-radius: 10;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
 }

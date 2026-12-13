@@ -1,0 +1,3586 @@
+=== C:\Users\juanc\CumbreApp\src\main\java\app\Main.java === 
+package app;
+
+import javafx.animation.FadeTransition;
+import javafx.animation.PauseTransition;
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
+import javafx.util.Duration;
+import view.*;
+import comp.ExcelManager;
+import comp.ProductosExcel;
+import comp.VentasExcel;
+import controller.Inventario;
+import controller.Ventas;
+import java.nio.file.Path;
+import comp.PrestamosExcel;
+import controller.FinalizarDia;
+import controller.Prestamos;
+
+import java.io.InputStream;
+import java.util.Objects;
+
+public class Main extends Application {
+
+    private Stage mainStage;
+    private Scene mainScene;
+    private BorderPane rootLayout;
+    private VBox sideMenu;
+    private StackPane contentArea;
+    private Label headerTitleLabel;
+    private ImageView headerLogoView;
+
+    private boolean isDarkMode = true;
+    private boolean isSidebarOpen = true;
+
+    // Logos
+    private Image splashLogoOscuro; // Logo completo para la pantalla de carga
+    private Image menuLogoOscuro;   // Triángulo blanco para fondo oscuro y barra de tareas
+    private Image menuLogoClaro;    // Triángulo negro para fondo claro
+    private Inventario inventarioController;
+    private Ventas ventasController;
+    private Prestamos prestamosController;
+    private FinalizarDia finalizarDiaController;
+    
+    @Override
+    public void start(Stage primaryStage) {
+        this.mainStage = primaryStage;
+        cargarImagenes();
+        mostrarSplashScreen();
+    }
+
+    private void cargarImagenes() {
+        splashLogoOscuro = cargarImagen("/images/logo_cumbre_oscuro.png");
+        menuLogoOscuro   = cargarImagen("/images/logo_menu_oscuro.png");
+        menuLogoClaro    = cargarImagen("/images/logo_menu_claro.png");
+    }
+
+    private Image cargarImagen(String ruta) {
+        try (InputStream is = getClass().getResourceAsStream(ruta)) {
+            if (is != null) {
+                return new Image(is);
+            } else {
+                System.err.println("No se encontró la imagen en: " + ruta);
+            }
+        } catch (Exception e) {
+            System.err.println("Error cargando imagen " + ruta + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    private void mostrarSplashScreen() {
+        Stage splashStage = new Stage(StageStyle.TRANSPARENT);
+
+        StackPane splashRoot = new StackPane();
+        splashRoot.setStyle("-fx-background-color: #000000; -fx-background-radius: 16; -fx-border-color: #27272a; -fx-border-radius: 16; -fx-border-width: 1.5;");
+        splashRoot.setPrefSize(520, 320);
+
+        VBox box = new VBox(18);
+        box.setAlignment(Pos.CENTER);
+
+        if (splashLogoOscuro != null) {
+            ImageView logoView = new ImageView(splashLogoOscuro);
+            logoView.setFitWidth(360);
+            logoView.setPreserveRatio(true);
+            logoView.setSmooth(true);
+            box.getChildren().add(logoView);
+        } else {
+            Label fallback = new Label("CUMBRE APP");
+            fallback.setStyle("-fx-text-fill: #f7be57; -fx-font-size: 32px; -fx-font-weight: bold;");
+            box.getChildren().add(fallback);
+        }
+
+        Label loadingLbl = new Label("Iniciando sistema de gestión...");
+        loadingLbl.setStyle("-fx-text-fill: #a1a1aa; -fx-font-size: 13px;");
+        box.getChildren().add(loadingLbl);
+
+        splashRoot.getChildren().add(box);
+
+        Scene splashScene = new Scene(splashRoot);
+        splashScene.setFill(javafx.scene.paint.Color.TRANSPARENT);
+        splashStage.setScene(splashScene);
+
+        // Ícono blanco en barra de tareas
+        if (menuLogoOscuro != null) {
+            splashStage.getIcons().add(menuLogoOscuro);
+        }
+
+        splashStage.centerOnScreen();
+        splashStage.show();
+
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(500), splashRoot);
+        fadeIn.setFromValue(0.0);
+        fadeIn.setToValue(1.0);
+        fadeIn.play();
+
+        PauseTransition delay = new PauseTransition(Duration.seconds(2.0));
+        delay.setOnFinished(e -> {
+            FadeTransition fadeOut = new FadeTransition(Duration.millis(400), splashRoot);
+            fadeOut.setFromValue(1.0);
+            fadeOut.setToValue(0.0);
+            fadeOut.setOnFinished(ev -> {
+                splashStage.close();
+                iniciarVentanaPrincipal();
+            });
+            fadeOut.play();
+        });
+        delay.play();
+    }
+
+    private void iniciarVentanaPrincipal() {
+        Path rutaExcel = Path.of("Data", "cumbreApp.xlsx");
+        ExcelManager excelManager = new ExcelManager(rutaExcel);
+        ProductosExcel productosExcel = new ProductosExcel(excelManager);
+        VentasExcel ventasExcel = new VentasExcel(excelManager);
+        inventarioController = new Inventario(productosExcel);
+        ventasController = new Ventas(inventarioController, ventasExcel);
+
+        PrestamosExcel prestamosExcel = new PrestamosExcel(excelManager);
+        prestamosController = new Prestamos(inventarioController, prestamosExcel);
+        finalizarDiaController = new FinalizarDia(ventasController, prestamosController);
+        
+        rootLayout = new BorderPane();
+        rootLayout.getStyleClass().addAll("root-pane", "dark-theme");
+
+        // --- TOP BAR (HEADER) ---
+        HBox topBar = new HBox(14);
+        topBar.getStyleClass().add("top-bar");
+        topBar.setAlignment(Pos.CENTER_LEFT);
+        topBar.setPadding(new Insets(10, 20, 10, 16));
+
+        // Botón Hamburguesa
+        Button btnToggleSidebar = new Button("☰");
+        btnToggleSidebar.getStyleClass().add("icon-btn");
+        btnToggleSidebar.setOnAction(e -> toggleSidebar());
+
+        // Contenedor centrado para el isotipo (triángulo) en la esquina superior izquierda
+        StackPane logoContainer = new StackPane();
+        logoContainer.setAlignment(Pos.CENTER);
+        logoContainer.setPrefSize(38, 38);
+        logoContainer.setMinSize(38, 38);
+
+        headerLogoView = new ImageView();
+        headerLogoView.setFitHeight(32);
+        headerLogoView.setFitWidth(32);
+        headerLogoView.setPreserveRatio(true);
+        headerLogoView.setSmooth(true);
+        actualizarLogoHeader();
+        logoContainer.getChildren().add(headerLogoView);
+
+        // Título de sección actual
+        headerTitleLabel = new Label("CUMBRE APP  |  Menú Principal");
+        headerTitleLabel.getStyleClass().add("header-title");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Botón Cambio de Tema (Oscuro / Claro)
+        Button btnTheme = new Button("☀ Modo Claro");
+        btnTheme.getStyleClass().add("theme-toggle");
+        btnTheme.setOnAction(e -> {
+            isDarkMode = !isDarkMode;
+            aplicarTema(btnTheme);
+        });
+
+        topBar.getChildren().addAll(btnToggleSidebar, logoContainer, headerTitleLabel, spacer, btnTheme);
+        rootLayout.setTop(topBar);
+
+        // --- SIDEBAR (MENÚ LATERAL IZQUIERDO) ---
+        sideMenu = new VBox(8);
+        sideMenu.getStyleClass().add("sidebar");
+        sideMenu.setPrefWidth(285);
+        sideMenu.setMinWidth(285);
+        sideMenu.setPadding(new Insets(18, 14, 18, 14));
+
+        Button navInventario = crearBotonMenu("📦  Catálogo e Inventario", () -> cambiarVista("Catálogo e Inventario", new VistaInventario(inventarioController).getView()));
+        Button navVentas     = crearBotonMenu("💳  Menú de Ventas", () -> cambiarVista("Menú de Ventas", new VistaVentas(ventasController, inventarioController).getView()));
+        Button navPrestamos  = crearBotonMenu("🧗  Menú de Préstamos", () -> cambiarVista("Menú de Préstamos", new VistaPrestamos(prestamosController, inventarioController).getView()));
+        Button navFinalizar  = crearBotonMenu("📊  Finalizar Día", () -> cambiarVista("Finalizar Día", new VistaFinalizarDia(finalizarDiaController).getView()));
+
+        
+        Region sideSpacer = new Region();
+        VBox.setVgrow(sideSpacer, Priority.ALWAYS);
+
+        Label footerVersion = new Label("Cumbre Colombia • v1.0");
+        footerVersion.getStyleClass().add("muted-label");
+        footerVersion.setPadding(new Insets(0, 0, 0, 10));
+
+        sideMenu.getChildren().addAll(navInventario, navVentas, navPrestamos, navFinalizar, sideSpacer, footerVersion);
+        rootLayout.setLeft(sideMenu);
+
+        // --- ÁREA CENTRAL DE CONTENIDO ---
+        contentArea = new StackPane();
+        contentArea.getStyleClass().add("content-area");
+        contentArea.setPadding(new Insets(24));
+        mostrarPantallaBienvenida();
+        rootLayout.setCenter(contentArea);
+
+        // --- ESCENA Y VENTANA ---
+        mainScene = new Scene(rootLayout, 1220, 740);
+        String cssPath = Objects.requireNonNull(getClass().getResource("/styles.css")).toExternalForm();
+        mainScene.getStylesheets().add(cssPath);
+
+        mainStage.setTitle("CumbreApp - Cumbre Colombia");
+        // Ícono blanco en la barra de tareas y esquina de la ventana
+        if (menuLogoOscuro != null) {
+            mainStage.getIcons().clear();
+            mainStage.getIcons().add(menuLogoOscuro);
+        }
+        mainStage.setScene(mainScene);
+        mainStage.setMinWidth(950);
+        mainStage.setMinHeight(620);
+        mainStage.centerOnScreen();
+        mainStage.show();
+    }
+
+    private Button crearBotonMenu(String texto, Runnable accion) {
+        Button btn = new Button(texto);
+        btn.getStyleClass().add("nav-btn");
+        btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setAlignment(Pos.CENTER_LEFT);
+        btn.setOnAction(e -> {
+            sideMenu.getChildren().forEach(node -> node.getStyleClass().remove("nav-btn-active"));
+            btn.getStyleClass().add("nav-btn-active");
+            accion.run();
+        });
+        return btn;
+    }
+
+    private void cambiarVista(String titulo, javafx.scene.Node vista) {
+        headerTitleLabel.setText("CUMBRE APP  |  " + titulo);
+        contentArea.getChildren().setAll(vista);
+    }
+
+    private void mostrarPantallaBienvenida() {
+        VBox welcomeCard = new VBox(14);
+        welcomeCard.getStyleClass().add("card-pane");
+        welcomeCard.setAlignment(Pos.CENTER);
+        welcomeCard.setPadding(new Insets(40));
+
+        Label title = new Label("Bienvenido a CumbreApp");
+        title.getStyleClass().add("section-title");
+
+        Label subtitle = new Label("Seleccione un módulo en el menú lateral izquierdo para comenzar.");
+        subtitle.getStyleClass().add("muted-label");
+
+        welcomeCard.getChildren().addAll(title, subtitle);
+        contentArea.getChildren().setAll(welcomeCard);
+    }
+
+    private void toggleSidebar() {
+        isSidebarOpen = !isSidebarOpen;
+        if (isSidebarOpen) {
+            rootLayout.setLeft(sideMenu);
+        } else {
+            rootLayout.setLeft(null);
+        }
+    }
+
+    private void aplicarTema(Button btnTheme) {
+        rootLayout.getStyleClass().removeAll("dark-theme", "light-theme");
+        if (isDarkMode) {
+            rootLayout.getStyleClass().add("dark-theme");
+            btnTheme.setText("☀ Modo Claro");
+        } else {
+            rootLayout.getStyleClass().add("light-theme");
+            btnTheme.setText("☾ Modo Oscuro");
+        }
+        actualizarLogoHeader();
+    }
+
+    private void actualizarLogoHeader() {
+        if (headerLogoView == null) return;
+        Image img = isDarkMode ? menuLogoOscuro : menuLogoClaro;
+        if (img != null) {
+            headerLogoView.setImage(img);
+        }
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\comp\ExcelManager.java === 
+package comp;
+
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+public class ExcelManager {
+
+    private static final int FILA_ENCABEZADO = 0;
+    private static final int COL_ID = 0;
+    private static final String FORMATO_FECHA = "dd/mm/yyyy";
+    private final Path ruta;
+
+    /*
+        NOTA :D:
+        La clase ExcelManager es un intento de base de datos que se espera mejorar a futuro implmentando una DB en si.
+
+        Esta clase y ciertos metodos de esta clase fueron revisados y mejorados a nivel de logica con el apoyo de
+        claude modelo opus 5.5. en especial para la culminacion de la clase ExcelManager.
+    */
+
+
+
+
+    public ExcelManager(Path ruta) {
+        this.ruta = ruta; // path == ruta
+        if (!Files.exists(ruta)) {
+            crearArchivo();
+        }
+    }
+
+    public void prepararHoja(String nombreHoja, String[] encabezados) {
+        try (Workbook libro = cargarLibro()) {
+
+            Sheet existente = libro.getSheet(nombreHoja);
+            if (existente != null) {
+                // La hoja ya existe: se comprueba que tenga las mismas columnas que espera el programa
+                verificarEncabezados(existente, nombreHoja, encabezados);
+                return;
+            }
+
+            Sheet hoja = libro.createSheet(nombreHoja);
+            Row fila = hoja.createRow(FILA_ENCABEZADO);
+
+            for (int i = 0; i < encabezados.length; i++) {
+                Cell celda = fila.createCell(i);
+                celda.setCellValue(encabezados[i]);
+
+                hoja.setColumnWidth(i, 20 * 256);
+            }
+
+            guardarLibro(libro);
+        } catch (IOException e) {
+            throw errorDeArchivo("preparar la hoja " + nombreHoja, e);
+        }
+    }
+
+    private void verificarEncabezados(Sheet hoja, String nombreHoja, String[] esperados) {
+        Row encabezado = hoja.getRow(FILA_ENCABEZADO);
+        String encontrados = "";
+        boolean coinciden = encabezado != null;
+
+        for (int i = 0; i < esperados.length; i++) {
+            String texto = (encabezado == null) ? "" : aTexto(leerValor(encabezado.getCell(i)));
+            encontrados += (i == 0 ? "" : ", ") + texto;
+            if (!texto.equalsIgnoreCase(esperados[i])) {
+                coinciden = false;
+            }
+        }
+
+
+
+        String sobrante = (encabezado == null) ? "" : aTexto(leerValor(encabezado.getCell(esperados.length)));
+        if (!sobrante.isEmpty()) {
+            encontrados += ", " + sobrante + "...";
+            coinciden = false;
+        }
+
+        if (!coinciden) {
+            throw new IllegalStateException("La hoja '" + nombreHoja + "' de " + ruta.getFileName()
+                    + " no tiene las columnas que espera el programa.\n"
+                    + "   Esperadas:   " + String.join(", ", esperados) + "\n"
+                    + "   Encontradas: " + encontrados + "\n"
+                    + "   Corrija los encabezados (y mueva los datos) o borre la hoja para que se cree de nuevo.");
+        }
+    }
+
+    public Object[][] leerFilas(String nombreHoja) {
+        try(Workbook libro = cargarLibro()) {
+            Sheet hoja = obtenerHoja(libro, nombreHoja);
+            int columnas = contarColumnas(hoja);
+
+            int total = 0;
+            for(int i = FILA_ENCABEZADO + 1; i <= hoja.getLastRowNum(); i++) {
+                if(!filaVacia(hoja.getRow(i))) total++;
+
+            }
+
+
+            Object[][] filas = new Object[total][columnas];
+            int k = 0;
+            for(int i = FILA_ENCABEZADO + 1; i <= hoja.getLastRowNum(); i++) {
+                Row fila = hoja.getRow(i);
+                if (filaVacia(fila)) {
+                    continue;
+                }
+                for (int col = 0; col < columnas; col++) {
+                    filas[k][col] = leerValor(fila.getCell(col));
+                }
+                k++;
+            }
+            return filas;
+
+        } catch (IOException e) {
+            throw errorDeArchivo("leer la hoja " + nombreHoja, e);
+        }
+    }
+
+    public void agregarFila(String nombreHoja, Object[] valores) {
+        try(Workbook libro = cargarLibro()) {
+            Sheet hoja = obtenerHoja(libro, nombreHoja);
+            int numFila = primeraFilaVacia(hoja);
+            Row fila = hoja.getRow(numFila);
+            if (fila == null) {
+                fila = hoja.createRow(numFila);
+            }
+            escribirFila(libro, fila, valores);
+            guardarLibro(libro);
+
+        } catch (IOException e) {
+            throw errorDeArchivo("guardar en la hoja " + nombreHoja, e);
+        }
+    }
+
+    public boolean actualizarFila(String nombreHoja, int id, Object[] valores) {
+        try (Workbook libro = cargarLibro()) {
+            Sheet hoja = obtenerHoja(libro, nombreHoja);
+            Row fila = buscarFilaPorId(hoja, id);
+            if (fila == null) {
+                return false;
+            }
+            escribirFila(libro, fila, valores);
+            guardarLibro(libro);
+            return true;
+        } catch (IOException e) {
+            throw errorDeArchivo("actualizar la hoja " + nombreHoja, e);
+        }
+    }
+
+    public int siguienteId(String nombreHoja) {
+        Object[][] filas = leerFilas(nombreHoja);
+        int maximo = 0;
+        for (int i = 0; i < filas.length; i++) {
+            maximo = Math.max(maximo, aEntero(filas[i][COL_ID]));
+        }
+        return maximo + 1;
+    }
+
+
+
+
+    public static int aEntero(Object valor) {
+        if (valor == null) return 0;
+        if (valor instanceof Number) return ((Number) valor).intValue();
+        return Integer.parseInt(valor.toString().trim());
+    }
+
+    public static double aDecimal(Object valor) {
+        if (valor == null) return 0;
+        if (valor instanceof Number) return ((Number) valor).doubleValue();
+        return Double.parseDouble(valor.toString().trim());
+    }
+
+    public static boolean aBooleano(Object valor) {
+        if (valor instanceof Boolean) return (Boolean) valor;
+        String texto = aTexto(valor);
+        return texto.equalsIgnoreCase("true") || texto.equalsIgnoreCase("si")
+                || texto.equalsIgnoreCase("verdadero");
+    }
+
+    public static String aTexto(Object valor) {
+        if (valor == null) return "";
+        if (valor instanceof Double && (Double) valor % 1 == 0) {
+            return String.valueOf(((Double) valor).longValue());
+        }
+        return valor.toString().trim();
+    }
+
+    public static LocalDate aFecha(Object valor) {
+        if (valor instanceof LocalDate) return (LocalDate) valor;
+        if (valor == null) return null;
+        return LocalDate.parse(valor.toString().trim());
+    }
+
+
+
+    private Workbook cargarLibro() throws IOException {
+        try (InputStream entrada = Files.newInputStream(ruta)) {
+            return WorkbookFactory.create(entrada); // lee todo y libera el archivo
+        }
+    }
+
+    private void guardarLibro(Workbook libro) throws IOException {
+        try (OutputStream salida = Files.newOutputStream(ruta)) {
+            libro.write(salida);
+        }
+    }
+
+    private void crearArchivo() {
+        try (Workbook libro = new XSSFWorkbook()) {
+            if (ruta.getParent() != null) {
+                Files.createDirectories(ruta.getParent());
+            }
+            guardarLibro(libro);
+        } catch (IOException e) {
+            throw errorDeArchivo("crear el archivo", e);
+        }
+    }
+
+    private RuntimeException errorDeArchivo(String accion, IOException causa) {
+        return new RuntimeException("No se pudo " + accion + " en " + ruta.getFileName()
+                + ". Verifique que el archivo no esté abierto en Excel.", causa);
+    }
+
+    private Sheet obtenerHoja(Workbook libro, String nombreHoja) {
+        Sheet hoja = libro.getSheet(nombreHoja);
+        if (hoja == null) {
+            throw new IllegalStateException("El archivo no tiene la hoja: " + nombreHoja );
+        }
+        return hoja;
+    }
+
+    private int contarColumnas(Sheet hoja) {
+        Row encabezado = hoja.getRow(FILA_ENCABEZADO);
+        return (encabezado == null) ? 0 : encabezado.getLastCellNum();
+    }
+
+
+    // metodo solo para saber si una fila esta vacia
+    private boolean filaVacia(Row fila) {
+        if (fila == null) return true;
+        Cell id = fila.getCell(COL_ID);
+        return id == null || id.getCellType() == CellType.BLANK;
+    }
+
+
+    // va a retornar el encabezado de la fila vacia
+    private int primeraFilaVacia(Sheet hoja) {
+        int i = FILA_ENCABEZADO + 1;
+        while (!filaVacia(hoja.getRow(i))) {
+            i++;
+        }
+        return i;
+    }
+
+    private Row buscarFilaPorId(Sheet hoja, int id) {
+        for (int i = FILA_ENCABEZADO + 1; i <= hoja.getLastRowNum(); i++) {
+            Row fila = hoja.getRow(i);
+            if (!filaVacia(fila) && aEntero(leerValor(fila.getCell(COL_ID))) == id) return fila;
+        }
+        return null;
+    }
+
+    private Object leerValor(Cell celda) {
+        if (celda == null) return null;
+        switch (celda.getCellType()) {
+            case NUMERIC:
+                if (DateUtil.isCellDateFormatted(celda)) {
+                    return celda.getLocalDateTimeCellValue().toLocalDate();
+                }
+                return celda.getNumericCellValue();
+            case STRING:
+                return celda.getStringCellValue();
+            case BOOLEAN:
+                return celda.getBooleanCellValue();
+            default:
+                return null;
+        }
+    }
+
+    private void escribirFila(Workbook libro, Row fila, Object[] valores) {
+        CellStyle estiloFecha = obtenerEstiloFecha(libro);
+        for (int col = 0; col < valores.length; col++) {
+            Cell celda = fila.getCell(col);
+            if (celda == null) {
+                celda = fila.createCell(col);
+            }
+            Object valor = valores[col];
+
+            if (valor == null) celda.setBlank();
+            else if(valor instanceof Number) {
+                celda.setCellValue(((Number) valor).doubleValue());
+            }
+            else if(valor instanceof Boolean) {
+                celda.setCellValue((Boolean) valor);
+            }
+            else if (valor instanceof LocalDate) {
+                celda.setCellValue((LocalDate) valor);
+                celda.setCellStyle(estiloFecha);
+            }
+            else celda.setCellValue(valor.toString());
+
+        }
+    }
+
+    private CellStyle obtenerEstiloFecha(Workbook libro) {
+        for (int i = 0; i < libro.getNumCellStyles(); i++) {
+            CellStyle estilo = libro.getCellStyleAt(i);
+            if (FORMATO_FECHA.equals(estilo.getDataFormatString())) {
+                return estilo;
+            }
+        }
+        CellStyle nuevo = libro.createCellStyle();
+        nuevo.setDataFormat(libro.createDataFormat().getFormat(FORMATO_FECHA));
+        return nuevo;
+    }
+
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\comp\PrestamosExcel.java === 
+package comp;
+
+import models.Prestamo;
+
+public class PrestamosExcel {
+
+    private static final String HOJA = "Prestamos";
+    private static final String[] ENCABEZADOS = {
+            "id_prestamo", "id_factura", "id_cliente", "nombre_cliente", "contacto_cliente",
+            "fecha_prestamo", "fecha_devolucion", "id_producto", "cantidad_producto",
+            "valor_prestamo", "estado_prestamo"
+    };
+
+    private final ExcelManager excel;
+
+    public PrestamosExcel(ExcelManager excel) {
+        this.excel = excel;
+        excel.prepararHoja(HOJA, ENCABEZADOS);
+    }
+
+    public int siguienteId() {
+        return excel.siguienteId(HOJA);
+    }
+
+public int siguienteIdFactura() {
+        Prestamo[] todos = listarTodosPrestamos();
+        int maxId = 0;
+        for (Prestamo p : todos) {
+            if (p.getIdFactura() > maxId) {
+                maxId = p.getIdFactura();
+            }
+        }
+        return maxId + 1;
+    }
+
+    public Prestamo[] buscarPorFactura(int idFactura) {
+        Prestamo[] todos = listarTodosPrestamos();
+        int contador = 0;
+        for (Prestamo p : todos) {
+            if (p.getIdFactura() == idFactura) contador++;
+        }
+
+        Prestamo[] resultado = new Prestamo[contador];
+        int idx = 0;
+        for (Prestamo p : todos) {
+            if (p.getIdFactura() == idFactura) {
+                resultado[idx++] = p;
+            }
+        }
+        return resultado;
+    }
+    
+    public void guardarPrestamos(Prestamo prestamo) {
+        excel.agregarFila(HOJA, aFila(prestamo));
+    }
+
+    public void actualizarPrestamos (Prestamo prestamo) {
+        if (!excel.actualizarFila(HOJA, prestamo.getIdPrestamo(), aFila(prestamo))) {
+            throw new IllegalArgumentException("No existe el prestamo " + prestamo.getIdPrestamo() + ".");
+        }
+    }
+
+    public Prestamo[] listarTodosPrestamos(){
+        Object[][] filas = excel.leerFilas(HOJA);
+        Prestamo[] prestamos = new Prestamo[filas.length];
+        for (int i = 0; i < filas.length; i++) {
+            prestamos[i] = aObjeto(filas[i]);
+        }
+        return prestamos;
+    }
+
+    public Prestamo buscarPorId(int idPrestamo) {
+        Prestamo[] prestamos = listarTodosPrestamos();
+        for(int i = 0; i < prestamos.length; i++) {
+            if (prestamos[i].getIdPrestamo() == idPrestamo) {
+                return prestamos[i];
+            }
+        }
+        return null;
+    }
+    private Object[] aFila(Prestamo prestamo) {
+        return new Object[]{
+                prestamo.getIdPrestamo(), prestamo.getIdFactura(), prestamo.getIdCliente(),prestamo.getNombreCliente(), prestamo.getContactoCliente(),
+                prestamo.getFechaPrestamo(), prestamo.getFechaDevolucion(), prestamo.getIdProducto(), prestamo.getCantidad(),
+                prestamo.getValor(), prestamo.isDevuelto() ? "DEVUELTO" : "ACTIVO"
+        };
+    }
+
+    private Prestamo aObjeto(Object[] index) {
+        return new Prestamo(
+                ExcelManager.aEntero(index[0]),
+                ExcelManager.aEntero(index[1]),
+                ExcelManager.aEntero(index[2]),
+                ExcelManager.aTexto(index[3]),
+                ExcelManager.aTexto(index[4]),
+                ExcelManager.aFecha(index[5]),
+                ExcelManager.aFecha(index[6]),
+                ExcelManager.aEntero(index[7]),
+                ExcelManager.aEntero(index[8]),
+                ExcelManager.aDecimal(index[9]),
+                ExcelManager.aTexto(index[10]).equalsIgnoreCase("DEVUELTO")
+        );
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\comp\ProductosExcel.java === 
+package comp;
+
+import models.Producto;
+
+public class ProductosExcel {
+
+    private static final String HOJA = "Productos";
+    private static final String[] ENCABEZADOS = {
+            "id_producto", "categoria", "nombre", "precio", "cantidad", "activo"
+    };
+    private static final int PRIMER_ID = 1001;
+
+    private final ExcelManager excel;
+
+    public ProductosExcel(ExcelManager excel) {
+        this.excel = excel;
+        excel.prepararHoja(HOJA, ENCABEZADOS);
+    }
+
+    public int siguienteId() {
+
+        return Math.max(excel.siguienteId(HOJA), PRIMER_ID);
+    }
+
+    public void guardarProducto(Producto producto) {
+
+        excel.agregarFila(HOJA, aFila(producto));
+    }
+
+    public void actualizarProducto(Producto producto) {
+        if (!excel.actualizarFila(HOJA, producto.getId(), aFila(producto))) {
+            throw new IllegalArgumentException("No existe el producto " + producto.getId() + ".");
+        }
+    }
+
+    public Producto[] listarTodosProductos() {
+        Object[][] filas = excel.leerFilas(HOJA);
+        Producto[] productos = new Producto[filas.length];
+        for (int i = 0; i < filas.length; i++) {
+            productos[i] = aObjeto(filas[i]);
+        }
+        return productos;
+    }
+
+    public Producto buscarProductoPorId(int id) {
+        Producto[] productos = listarTodosProductos();
+        for (int i = 0; i < productos.length; i++) {
+            if (productos[i].getId() == id) {
+                return productos[i];
+            }
+        }
+        return null;
+    }
+
+    private Object[] aFila(Producto p) {
+        return new Object[]{
+                p.getId(), p.getCategoria(), p.getNombre(), p.getPrecio(), p.getCantidad(), p.isActivo()
+        };
+    }
+
+    private Producto aObjeto(Object[] index) {
+        return Producto.crear(
+                ExcelManager.aTexto(index[1]),
+                ExcelManager.aEntero(index[0]),
+                ExcelManager.aTexto(index[2]),
+                ExcelManager.aEntero(index[3]),
+                ExcelManager.aEntero(index[4]),
+                ExcelManager.aBooleano(index[5])
+        );
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\comp\VentasExcel.java === 
+package comp;
+
+import models.Venta;
+
+public class VentasExcel {
+
+    private static final String HOJA = "Ventas";
+    private static final String[] ENCABEZADOS = {
+            "id_venta", "id_factura", "fecha", "id_producto", "cantidad", "valor", "tipo"
+    };
+
+    private final ExcelManager excel;
+
+    public VentasExcel(ExcelManager excel) {
+        this.excel = excel;
+        excel.prepararHoja(HOJA, ENCABEZADOS);
+    }
+
+    public int siguienteId() {
+        return excel.siguienteId(HOJA);
+    }
+
+    // Calcula el número de la siguiente factura consultando las existentes
+    public int siguienteIdFactura() {
+        Venta[] todas = listarTodas();
+        int maxId = 0;
+        for (Venta v : todas) {
+            if (v.getIdFactura() > maxId) {
+                maxId = v.getIdFactura();
+            }
+        }
+        return maxId + 1;
+    }
+
+    // Filtra las ventas guardadas por el idFactura
+    public Venta[] buscarPorFactura(int idFactura) {
+        Venta[] todas = listarTodas();
+        int contador = 0;
+        for (Venta v : todas) {
+            if (v.getIdFactura() == idFactura) contador++;
+        }
+
+        Venta[] resultado = new Venta[contador];
+        int idx = 0;
+        for (Venta v : todas) {
+            if (v.getIdFactura() == idFactura) {
+                resultado[idx++] = v;
+            }
+        }
+        return resultado;
+    }
+
+    public void guardar(Venta venta) {
+        excel.agregarFila(HOJA, aFila(venta));
+    }
+
+    public Venta[] listarTodas() {
+        Object[][] filas = excel.leerFilas(HOJA);
+        Venta[] ventas = new Venta[filas.length];
+        for (int i = 0; i < filas.length; i++) {
+            ventas[i] = aObjeto(filas[i]);
+        }
+        return ventas;
+    }
+
+    private Object[] aFila(Venta venta) {
+        return new Object[]{
+                venta.getIdVenta(), venta.getIdFactura(), venta.getFecha(), venta.getIdProducto(),
+                venta.getCantidad(), venta.getValor(), venta.getTipo()
+        };
+    }
+
+    private Venta aObjeto(Object[] index) {
+        return new Venta(
+                ExcelManager.aEntero(index[0]),
+                ExcelManager.aEntero(index[1]),
+                ExcelManager.aFecha(index[2]),
+                ExcelManager.aEntero(index[3]),
+                ExcelManager.aEntero(index[4]),
+                (long) ExcelManager.aDecimal(index[5]),
+                ExcelManager.aTexto(index[6]).toUpperCase()
+        );
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\controller\FinalizarDia.java === 
+package controller;
+
+import java.time.LocalDate;
+
+public class FinalizarDia {
+
+    private final Ventas ventas;
+    private final Prestamos prestamos;
+
+    public FinalizarDia(Ventas ventas, Prestamos prestamos) {
+        this.ventas = ventas;
+        this.prestamos = prestamos;
+    }
+
+    public LocalDate getFecha() { return LocalDate.now(); }
+    public long gananciasVentas() { return ventas.gananciasDelDia(); }
+    public int movimientosVentas() { return ventas.movimientosDelDia(); }
+    public double gananciasPrestamos() { return prestamos.gananciasDelDia(); }
+    public int prestamosRegistrados(){ return prestamos.prestamosDelDia(); }
+
+    public double gananciasTotales() {
+        return gananciasVentas() + gananciasPrestamos();
+    }
+
+    public int movimientosTotales() {
+        return movimientosVentas() + prestamosRegistrados();
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\controller\Inventario.java === 
+package controller;
+
+import comp.ProductosExcel;
+import models.Producto;
+
+public class Inventario {
+
+    // Al final se unio inventario y catalogo ya que en logica estarian haciendo la misma labor pero con pasos extra
+
+    private final ProductosExcel registro;
+
+    public Inventario(ProductosExcel registro) {
+        this.registro = registro;
+    }
+
+    public Producto[] listarProductos() {
+        Producto[] todos = registro.listarTodosProductos();
+
+        int activos = 0;
+        for(int i = 0; i < todos.length; i++) {
+            if(todos[i].isActivo()) activos++;
+        }
+
+        Producto[] resultado = new Producto[activos];
+        int k = 0;
+        for(int i = 0; i < todos.length; i++) {
+            if(todos[i].isActivo()) {
+                resultado[k] = todos[i];
+                k++;
+            }
+        }
+        return resultado;
+    }
+
+    public Producto buscarProducto(int id) {
+
+        return registro.buscarProductoPorId(id);
+    }
+
+    public Producto obtenerProductoDisponible(int id) {
+        Producto producto = registro.buscarProductoPorId(id);
+        if(producto == null) {
+            throw new IllegalArgumentException("No existe un producto con ID "+id);
+        }
+        if(!producto.isActivo()) {
+            throw new IllegalArgumentException("El producto " +id +" fue retirado del catálogo");
+        }
+        return producto;
+    }
+
+    public int consultarStock(int id) {
+        Producto producto = registro.buscarProductoPorId(id);
+        return (producto == null) ? -1 : producto.getCantidad();
+    }
+
+    public boolean hayStock(int id, int cantidad) {
+        Producto producto = registro.buscarProductoPorId(id);
+        return producto != null && producto.hayStock(cantidad);
+    }
+
+    public String nombreProducto(int id) {
+        Producto producto = registro.buscarProductoPorId(id);
+        return (producto != null) ? producto.getNombre() : "Producto desconocido";
+    }
+
+    public Producto agregarProducto(String categoria, String nombre, int precio, int cantidad) {
+        Producto nuevo = Producto.crear(categoria, registro.siguienteId(), nombre, precio, cantidad, true);
+        registro.guardarProducto(nuevo);
+        return nuevo;
+    }
+
+    public Producto actualizarPrecio(int id, int nuevoPrecio) {
+        Producto producto = obtenerProductoDisponible(id);
+        producto.setPrecio(nuevoPrecio);
+        registro.actualizarProducto(producto);
+        return producto;
+    }
+
+    public Producto agregarUnidades(int id, int cantidad) {
+        Producto producto = obtenerProductoDisponible(id);
+        producto.aumentar(cantidad);
+        registro.actualizarProducto(producto);
+        return producto;
+    }
+
+    public Producto retirarProducto(int id) {
+        Producto producto = obtenerProductoDisponible(id);
+        producto.retirar();
+        registro.actualizarProducto(producto);
+        return producto;
+    }
+
+    public void descontarStock(int id, int cantidad) {
+        Producto producto = obtenerProductoDisponible(id);
+        producto.descontar(cantidad);
+        registro.actualizarProducto(producto);
+    }
+
+    public void devolverStock(int id, int cantidad) {
+        Producto producto = registro.buscarProductoPorId(id);
+        if(producto == null) {
+        throw new IllegalArgumentException("No existe un producto con ID " + id);
+        }
+        producto.aumentar(cantidad);
+        registro.actualizarProducto(producto);
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\controller\Prestamos.java === 
+package controller;
+
+import comp.PrestamosExcel;
+import models.Prestamo;
+import models.Producto;
+import java.time.LocalDate;
+
+public class Prestamos {
+
+    private final Inventario inventario;
+    private final PrestamosExcel registro;
+
+    public Prestamos(Inventario inventario, PrestamosExcel registro) {
+        this.inventario = inventario;
+        this.registro = registro;
+    }
+    
+public int generarNuevoIdFactura() {
+        return registro.siguienteIdFactura();
+    }
+    
+    public Prestamo crearPrestamo(int idFactura, int idCliente, String nombreCliente, String contactoCliente, int dias, int idProducto, int cantidad){
+        Producto producto = inventario.obtenerProductoDisponible(idProducto);
+        if(dias <= 0) {
+        throw new IllegalArgumentException ("Los días de préstamo deben ser mayores a cero");
+        }
+        if(cantidad <= 0) {
+            throw new IllegalArgumentException ("La cantidad debe ser mayor a cero");
+        }
+        if(!producto.hayStock(cantidad)) {
+            throw new IllegalArgumentException ("No hay stock suficiente ");
+        }
+
+        LocalDate hoy = LocalDate.now();
+        double valor = Prestamo.calcularValor(producto.getPrecio(), dias, cantidad);
+        Prestamo prestamo = new Prestamo(registro.siguienteId(), idFactura, idCliente, nombreCliente, contactoCliente, hoy, hoy.plusDays(dias), idProducto, cantidad, valor, false);
+
+        registro.guardarPrestamos(prestamo);
+        inventario.descontarStock(idProducto, cantidad); // Solo se va a descontar el producto del estoc si el prestamo se pudo cargar bien
+        return prestamo;
+    }
+
+    public Prestamo[] obtenerPrestamosPorFactura(int idFactura) {
+        return registro.buscarPorFactura(idFactura);
+    }
+
+    public Prestamo registrarDevolucion(int idPrestamo) {
+        Prestamo prestamo = registro.buscarPorId(idPrestamo);
+        if(prestamo == null) {
+            throw new IllegalArgumentException ("No existe el préstamo " + idPrestamo);
+        }
+        prestamo.registrarDevolucion();
+        registro.actualizarPrestamos(prestamo);
+        inventario.devolverStock(prestamo.getIdProducto(), prestamo.getCantidad());
+        return prestamo;
+    }
+
+    public Prestamo buscarPrestamo(int idPrestamo) {
+
+        return registro.buscarPorId(idPrestamo);
+    }
+
+    public Prestamo[] prestamosPendientes() {
+        Prestamo[] todos = registro.listarTodosPrestamos();
+
+        int pendientes = 0;
+        for(int i = 0; i < todos.length;i++) {
+            if(!todos[i].isDevuelto()) pendientes++;
+        }
+
+        Prestamo[] resultado = new Prestamo[pendientes];
+        int j = 0;
+        for(int i = 0; i < todos.length; i++) {
+            if(!todos[i].isDevuelto()) {
+                resultado[j] = todos[i];
+                j++;
+            }
+        }
+        return resultado;
+    }
+
+    public double gananciasDelDia() {
+        Prestamo[] todos = registro.listarTodosPrestamos();
+        double total = 0;
+        for(int i = 0; i < todos.length; i++) {
+            if(todos[i].getFechaPrestamo().equals(LocalDate.now())) {
+                total += todos[i].getValor();
+            }
+        }
+        return total;
+    }
+    public int prestamosDelDia() {
+        Prestamo[] todos = registro.listarTodosPrestamos();
+        int contador = 0;
+        for(int i = 0; i< todos.length; i++) {
+            if(todos[i].getFechaPrestamo().equals(LocalDate.now())) {
+                contador++;
+            }
+        }
+        return contador;
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\controller\Ventas.java === 
+package controller;
+
+import comp.VentasExcel;
+import models.Producto;
+import models.Venta;
+import java.time.LocalDate;
+
+public class Ventas {
+    private final Inventario inventario;
+    private final VentasExcel registro;
+
+    public Ventas(Inventario inventario, VentasExcel registro) {
+        this.inventario = inventario;
+        this.registro = registro;
+    }
+    public int generarNuevoIdFactura() {
+        return registro.siguienteIdFactura();
+    }
+    
+    public Venta registrarVenta(int idFactura, int idProducto, int cantidad) {
+        Producto producto = inventario.obtenerProductoDisponible(idProducto);
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException ("La cantidad debe ser mayor a cero");
+        }
+        if (!producto.hayStock(cantidad)) {
+            throw new IllegalArgumentException ("No hay stock suficiente");
+        }
+
+        long valor = (long) producto.getPrecio() * cantidad;
+        Venta venta = new Venta(registro.siguienteId(), idFactura, LocalDate.now(), idProducto, cantidad, valor, Venta.TIPO_VENTA);
+
+        registro.guardar(venta);
+        inventario.descontarStock(idProducto, cantidad);
+        return venta;
+    }
+    public Venta[] obtenerVentasPorFactura(int idFactura) {
+        return registro.buscarPorFactura(idFactura);
+    }
+    
+    public Venta registrarCorreccion(int idProducto, int cantidad) {
+        Producto producto = inventario.buscarProducto(idProducto);
+        if (producto == null) {
+            throw new IllegalArgumentException("No existe un producto con ID " + idProducto);
+        }
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor a 0.");
+        }
+        int vendidasHoy = unidadesVendidasHoy(idProducto);
+        if (cantidad > vendidasHoy) {
+            throw new IllegalArgumentException("Hoy solo se han vendido " + vendidasHoy
+                    + " unidades de " + producto.getNombre() + "; no se puede corregir más");
+        }
+
+        long valor = (long) producto.getPrecio() * cantidad;
+        Venta correccion = new Venta(registro.siguienteId(), 0, LocalDate.now(), idProducto,
+                cantidad, valor, Venta.TIPO_CORRECCION);
+
+        registro.guardar(correccion);
+        inventario.devolverStock(idProducto, cantidad);
+        return correccion;
+    }
+
+    public Venta[] historialDelDia() {
+        Venta[] todas = registro.listarTodas();
+
+        int deHoy = 0;
+        for(int i = 0; i < todas.length; i++) {
+            if (todas[i].getFecha().equals(LocalDate.now())) deHoy++;
+        }
+
+        Venta[] resultado = new Venta[deHoy];
+        int k = 0;
+        for (int i = 0; i < todas.length; i++) {
+            if (todas[i].getFecha().equals(LocalDate.now())) {
+                resultado[k] = todas[i];
+                k++;
+            }
+        }
+        return resultado;
+    }
+
+    public long gananciasDelDia() {
+        Venta[] hoy = historialDelDia();
+        long total = 0;
+        for (int i = 0; i < hoy.length; i++) {
+            total += hoy[i].getValorConSigno();
+        }
+        return total;
+    }
+    public int movimientosDelDia() {
+        return historialDelDia().length;
+    }
+
+    private int unidadesVendidasHoy(int idProducto) {
+        Venta[] hoy = historialDelDia();
+        int unidades = 0;
+        for(int i = 0; i < hoy.length; i++) {
+            if (hoy[i].getIdProducto() == idProducto) {
+                unidades += hoy[i].getCantidadConSigno();
+            }
+        }
+        return unidades;
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Anticaidas.java === 
+package models;
+
+public class Anticaidas extends Producto {
+
+    public Anticaidas(int id, String nombre, int precio, int cantidad, boolean activo) {
+        super(id, nombre, precio, cantidad, activo);
+    }
+
+    @Override
+    public String getCategoria() {
+        return "ANTICAIDAS";
+    }
+
+    @Override
+    public String fichaTecnica() {
+        return "Categoría: Equipo Anticaídas. " +
+                "Función principal: Prevenir descensos bruscos, absorber impactos " +
+                "y garantizar soporte continuo durante trabajos exhaustivos en alturas.";
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Ficha.java === 
+package models;
+
+public interface Ficha {
+    String fichaTecnica();
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\HardwareConexion.java === 
+package models;
+
+public class HardwareConexion extends Producto {
+
+    public HardwareConexion(int id, String nombre, int precio, int cantidad, boolean activo) {
+        super(id, nombre, precio, cantidad, activo);
+    }
+
+    @Override
+    public String getCategoria() {
+        return "HARDWARE_CONEXION";
+    }
+
+    @Override
+    public String fichaTecnica() {
+        return "Categoría: Hardware de Conexión. " +
+                "Función principal: Proveer puntos de anclaje confiables " +
+                "y articular los distintos componentes de los sistemas de seguridad.";
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Herramientas.java === 
+package models;
+
+public class Herramientas extends Producto {
+
+    public Herramientas(int id, String nombre, int precio, int cantidad, boolean activo) {
+        super(id, nombre, precio, cantidad, activo);
+    }
+
+    @Override
+    public String getCategoria() {
+        return "HERRAMIENTAS";
+    }
+
+    @Override
+    public String fichaTecnica() {
+        return "Categoría: Herramientas Operativas. " +
+                "Función principal: Facilitar la ejecución manual de tareas de instalación, " +
+                "ensamble y mantenimiento, optimizando el esfuerzo físico del usuario.";
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Prestamo.java === 
+package models;
+
+import java.time.LocalDate;
+
+public class Prestamo {
+
+    public static final double COMISION_PRESTAMO = 30000; // Se agrego una comision por prestamo por peticion del cliente, la anterior estaba mal planteada
+    public static final double PORCENTAJE_DIARIO = 0.10; // Aparte se va añadir un costo por dia de prestado
+
+    private final int idPrestamo;
+
+    private final int idCliente;
+    private final int idFactura;
+    private final String nombreCliente;
+    private final String contactoCliente;
+
+    private final LocalDate fechaPrestamo;
+    private final LocalDate fechaDevolucion;
+    private final int idProducto;
+    private final int cantidad;
+    private final double valor;
+    private boolean devuelto;
+
+    public Prestamo(int idPrestamo, int idFactura, int idCliente, String nombreCliente, String contactoCliente, LocalDate fechaPrestamo, LocalDate fechaDevolucion, int idProducto, int cantidad, double valor, boolean devuelto) {
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor a cero");
+        }
+        if (fechaPrestamo == null || fechaDevolucion == null) {
+            throw new IllegalArgumentException("Las fechas del préstamo son obligatorias");
+        }
+        if (fechaDevolucion.isBefore(fechaPrestamo)) {
+            throw new IllegalArgumentException("La fecha de devolución es anterior a la del préstamo");
+        }
+        this.idPrestamo = idPrestamo;
+        this.idCliente = idCliente;
+        this.idFactura = idFactura;
+        this.nombreCliente = nombreCliente;
+        this.contactoCliente = contactoCliente;
+        this.fechaPrestamo = fechaPrestamo;
+        this.fechaDevolucion = fechaDevolucion;
+        this.idProducto = idProducto;
+        this.cantidad = cantidad;
+        this.valor = valor;
+        this.devuelto = devuelto;
+    }
+
+    public static double calcularValor(int precioProducto, int dias, int cantidad) {
+        return (COMISION_PRESTAMO + precioProducto * PORCENTAJE_DIARIO * dias) * cantidad;
+    }
+
+    public void registrarDevolucion() {
+        if (devuelto) {
+            throw new IllegalStateException("El préstamo " + idPrestamo + " ya había sido devuelto");
+        }
+        devuelto = true;
+    }
+
+
+
+    public boolean estaEnMora() {
+        return !devuelto && LocalDate.now().isAfter(fechaDevolucion);
+    }
+
+    public String getEstado() {
+        if (devuelto) return "Devuelto";
+        if (estaEnMora()) return "En mora";
+        return "Activo";
+    }
+
+
+
+    public int getIdPrestamo() { return idPrestamo; }
+    public int getIdCliente() { return idCliente; }
+    public int getIdFactura() {return idFactura; }
+    public String getNombreCliente() { return nombreCliente; }
+    public String getContactoCliente() { return contactoCliente; }
+    public LocalDate getFechaPrestamo() { return fechaPrestamo; }
+    public LocalDate getFechaDevolucion() { return fechaDevolucion; }
+    public int getIdProducto() { return idProducto; }
+    public int getCantidad() { return cantidad; }
+    public double getValor() { return valor; }
+    public boolean isDevuelto() { return devuelto; }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Producto.java === 
+package models;
+
+// lo unico que se cambio de producto es que ahora es abtracta para no tener que estra creando un objeto cada vez que se necesite
+public abstract class Producto implements Ficha {
+
+
+
+    public static final String[] CATEGORIAS = {
+            "PROTECCION", "ANTICAIDAS", "HARDWARE_CONEXION", "HERRAMIENTAS"
+    };
+
+    private final int id;
+    private String nombre;
+    private int precio;
+    private int cantidad;
+    private boolean activo;
+
+    public Producto(int id, String nombre, int precio, int cantidad, boolean activo) {
+        if (cantidad < 0) {
+            throw new IllegalArgumentException("La cantidad no puede ser negativa");
+        }
+        this.id = id;
+        setNombre(nombre);
+        setPrecio(precio);
+        this.cantidad = cantidad;
+        this.activo = activo;
+    }
+
+    public static Producto crear(String categoria, int id, String nombre, int precio,
+                                 int cantidad, boolean activo) {
+        switch (categoria.trim().toUpperCase()) {
+            case "PROTECCION":
+                return new Proteccion(id, nombre, precio, cantidad, activo);
+            case "ANTICAIDAS":
+                return new Anticaidas(id, nombre, precio, cantidad, activo);
+            case "HARDWARE_CONEXION":
+                return new HardwareConexion(id, nombre, precio, cantidad, activo);
+            case "HERRAMIENTAS":
+                return new Herramientas(id, nombre, precio, cantidad, activo);
+            default:
+                throw new IllegalArgumentException("Categoría desconocida: " + categoria);
+        }
+    }
+
+    public abstract String getCategoria();
+    public abstract String fichaTecnica();
+
+
+
+    public boolean hayStock(int unidades) {
+
+        return activo && unidades > 0 && cantidad >= unidades;
+    }
+
+    public void descontar(int unidades) {
+        if (unidades <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor a 0");
+        }
+        if (unidades > cantidad) {
+            throw new IllegalStateException("Stock insuficiente de " + nombre
+                    + ". Disponibles: " + cantidad + ".");
+        }
+        cantidad -= unidades;
+    }
+
+    public void aumentar(int unidades) {
+        if (unidades <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor a 0");
+        }
+        cantidad += unidades;
+    }
+
+    public void retirar() {
+        activo = false;
+    }
+
+
+
+    // ---------- Getters y setters ----------
+
+    public int getId() { return id; }
+    public String getNombre() { return nombre; }
+    public int getPrecio() { return precio; }
+    public int getCantidad() { return cantidad; }
+    public boolean isActivo() { return activo; }
+
+    public final void setNombre(String nombre) {
+        if (nombre == null || nombre.trim().isEmpty()) {
+            throw new IllegalArgumentException("El nombre del producto es obligatorio.");
+        }
+        this.nombre = nombre.trim();
+    }
+
+    public final void setPrecio(int precio) {
+        if (precio <= 0) {
+            throw new IllegalArgumentException("El precio debe ser mayor a 0.");
+        }
+        this.precio = precio;
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Proteccion.java === 
+package models;
+
+public class Proteccion extends Producto {
+
+    public Proteccion(int id, String nombre, int precio, int cantidad, boolean activo) {
+        super(id, nombre, precio, cantidad, activo);
+    }
+
+    @Override
+    public String getCategoria() {
+        return "PROTECCION";
+    }
+
+    @Override
+    public String fichaTecnica() {
+        return "Categoría: Protección Personal. " +
+                "Función principal: Mitigar el riesgo de lesiones " +
+                "y salvaguardar la integridad física del operario frente a riesgos laborales generales.";
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\models\Venta.java === 
+package models;
+
+import java.time.LocalDate;
+
+
+public class Venta {
+
+    public static final String TIPO_VENTA = "VENTA";
+    public static final String TIPO_CORRECCION = "CORRECCION";
+
+    private final int idVenta;
+    private final LocalDate fecha;
+    private final int idProducto;
+    private final int idFactura;
+    private final int cantidad;
+    private final long valor;
+    private final String tipo;
+
+    public Venta(int idVenta, int idFactura, LocalDate fecha, int idProducto, int cantidad, long valor, String tipo) {
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor a 0.");
+        }
+        if (fecha == null) {
+            throw new IllegalArgumentException("La fecha es obligatoria.");
+        }
+        if (!TIPO_VENTA.equals(tipo) && !TIPO_CORRECCION.equals(tipo)) {
+            throw new IllegalArgumentException("Tipo de movimiento inválido: " + tipo);
+        }
+        this.idVenta = idVenta;
+        this.fecha = fecha;
+        this.idFactura= idFactura;
+        this.idProducto = idProducto;
+        this.cantidad = cantidad;
+        this.valor = valor;
+        this.tipo = tipo;
+    }
+
+    public boolean esCorreccion() {
+        return TIPO_CORRECCION.equals(tipo);
+    }
+    public long getValorConSigno() {
+        return esCorreccion() ? -valor : valor;
+
+    }
+    public int getCantidadConSigno() {
+        return esCorreccion() ? -cantidad : cantidad;
+
+    }
+
+    public int getIdVenta() { return idVenta; }
+    public LocalDate getFecha() { return fecha; }
+    public int getIdFactura() { return idFactura;}
+    public int getIdProducto() { return idProducto; }
+    public int getCantidad() { return cantidad; }
+    public long getValor() { return valor; }
+    public String getTipo() { return tipo; }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\view\UiFactory.java === 
+package view;
+
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
+
+// Utilidades compartidas entre las vistas: formato de moneda, alertas y tarjetas base
+public class UiFactory {
+
+    public static String dinero(double valor) {
+        if (valor < 0) {
+            return String.format("-$%,.0f", -valor);
+        }
+        return String.format("$%,.0f", valor);
+    }
+
+    public static void mostrarError(String titulo, String mensaje) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("CumbreApp - Error");
+        alert.setHeaderText(titulo);
+        alert.setContentText(mensaje);
+        alert.showAndWait();
+    }
+
+    public static void mostrarInfo(String titulo, String mensaje) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("CumbreApp");
+        alert.setHeaderText(titulo);
+        alert.setContentText(mensaje);
+        alert.showAndWait();
+    }
+
+    // Genera una vista base mientras se implementan los controles de un módulo
+    public static Node crearVistaEnConstruccion(String modulo, String descripcion) {
+        VBox box = new VBox(12);
+        box.setAlignment(Pos.CENTER);
+        box.getStyleClass().add("card");
+
+        Label titulo = new Label("Módulo: " + modulo);
+        titulo.getStyleClass().add("section-title");
+
+        Label desc = new Label(descripcion);
+        desc.getStyleClass().add("subtitle");
+
+        box.getChildren().addAll(titulo, desc);
+        return box;
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\java\view\VistaFinalizarDia.java === 
+package view;
+
+import controller.FinalizarDia;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
+import javafx.scene.layout.VBox;
+
+import java.util.Optional;
+
+public class VistaFinalizarDia {
+
+    private final FinalizarDia finalizarDia;
+
+    public VistaFinalizarDia(FinalizarDia finalizarDia) {
+        this.finalizarDia = finalizarDia;
+    }
+
+    public Node getView() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(24));
+
+        Label titulo = new Label("Cierre del Día");
+        titulo.getStyleClass().add("section-title");
+
+        Label lblFecha = new Label("Fecha: " + finalizarDia.getFecha());
+        Label lblGananciasVentas = new Label("Ganancias por ventas: " + UiFactory.dinero(finalizarDia.gananciasVentas()));
+        Label lblMovVentas = new Label("Ventas y correcciones registradas: " + finalizarDia.movimientosVentas());
+        Label lblGananciasPrestamos = new Label("Ganancias por préstamos: " + UiFactory.dinero(finalizarDia.gananciasPrestamos()));
+        Label lblMovPrestamos = new Label("Préstamos registrados: " + finalizarDia.prestamosRegistrados());
+
+        Separator sep = new Separator();
+
+        Label lblTotalGanancias = new Label("Ganancias totales: " + UiFactory.dinero(finalizarDia.gananciasTotales()));
+        lblTotalGanancias.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        Label lblTotalMovimientos = new Label("Movimientos totales: " + finalizarDia.movimientosTotales());
+        lblTotalMovimientos.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+
+        Button btnConfirmarCierre = new Button("Confirmar Cierre y Salir");
+        btnConfirmarCierre.getStyleClass().add("danger-btn");
+
+        btnConfirmarCierre.setOnAction(e -> {
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+            confirm.setTitle("Cerrar aplicación");
+            confirm.setHeaderText("Cierre de jornada");
+            confirm.setContentText("¿Desea cerrar el programa?");
+            Optional<ButtonType> resp = confirm.showAndWait();
+
+            if (resp.isPresent() && resp.get() == ButtonType.OK) {
+                Platform.exit();
+            }
+        });
+
+        card.getChildren().addAll(
+                titulo, lblFecha,
+                lblGananciasVentas, lblMovVentas,
+                lblGananciasPrestamos, lblMovPrestamos,
+                sep, lblTotalGanancias, lblTotalMovimientos,
+                btnConfirmarCierre
+        );
+        return card;
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\view\VistaInventario.java === 
+package view;
+
+import controller.Inventario;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import models.Anticaidas;
+import models.HardwareConexion;
+import models.Herramientas;
+import models.Producto;
+import models.Proteccion;
+
+import java.util.Optional;
+
+public class VistaInventario {
+
+    private final Inventario inventario;
+
+    private VBox zonaSubvista;
+    private Button tabCatalogo;
+    private Button tabFichas;
+    private Button tabAgregar;
+    private Button tabPrecio;
+    private Button tabEntrada;
+    private Button tabRetirar;
+
+    public VistaInventario(Inventario inventario) {
+        this.inventario = inventario;
+    }
+
+    public Node getView() {
+        VBox root = new VBox(16);
+        root.setPadding(new Insets(4));
+
+        Label titulo = new Label("Catálogo e Inventario");
+        titulo.getStyleClass().add("section-title");
+
+        tabCatalogo = new Button("1. Catálogo");
+        tabFichas   = new Button("2. Fichas Técnicas");
+        tabAgregar  = new Button("3. Nuevo Producto");
+        tabPrecio   = new Button("4. Actualizar Precio");
+        tabEntrada  = new Button("5. Entrada Unidades");
+        tabRetirar  = new Button("6. Retirar Producto");
+
+        Button[] tabs = {tabCatalogo, tabFichas, tabAgregar, tabPrecio, tabEntrada, tabRetirar};
+        for (Button b : tabs) {
+            b.getStyleClass().add("tab-btn");
+        }
+
+        tabCatalogo.setOnAction(e -> cambiarPestana(tabCatalogo, vistaCatalogo()));
+        tabFichas.setOnAction(e -> cambiarPestana(tabFichas, vistaFichas()));
+        tabAgregar.setOnAction(e -> cambiarPestana(tabAgregar, vistaAgregarProducto()));
+        tabPrecio.setOnAction(e -> cambiarPestana(tabPrecio, vistaActualizarPrecio()));
+        tabEntrada.setOnAction(e -> cambiarPestana(tabEntrada, vistaEntradaUnidades()));
+        tabRetirar.setOnAction(e -> cambiarPestana(tabRetirar, vistaRetirarProducto()));
+
+        HBox barraPestanas = new HBox(8, tabCatalogo, tabFichas, tabAgregar, tabPrecio, tabEntrada, tabRetirar);
+        barraPestanas.setAlignment(Pos.CENTER_LEFT);
+
+        zonaSubvista = new VBox(16);
+        VBox.setVgrow(zonaSubvista, Priority.ALWAYS);
+        cambiarPestana(tabCatalogo, vistaCatalogo());
+
+        root.getChildren().addAll(titulo, barraPestanas, zonaSubvista);
+        return root;
+    }
+
+    private void cambiarPestana(Button activa, Node vista) {
+        Button[] tabs = {tabCatalogo, tabFichas, tabAgregar, tabPrecio, tabEntrada, tabRetirar};
+        for (Button b : tabs) {
+            b.getStyleClass().remove("tab-btn-active");
+        }
+        activa.getStyleClass().add("tab-btn-active");
+        zonaSubvista.getChildren().setAll(vista);
+    }
+
+    private Node vistaCatalogo() {
+        VBox box = new VBox(14);
+        VBox.setVgrow(box, Priority.ALWAYS);
+
+        TableView<Producto> tabla = new TableView<>();
+        tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        VBox.setVgrow(tabla, Priority.ALWAYS);
+
+        TableColumn<Producto, Integer> colId = new TableColumn<>("ID");
+        colId.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getId()).asObject());
+
+        TableColumn<Producto, String> colNombre = new TableColumn<>("Nombre");
+        colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
+
+        TableColumn<Producto, String> colCategoria = new TableColumn<>("Categoría");
+        colCategoria.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCategoria()));
+
+        TableColumn<Producto, String> colPrecio = new TableColumn<>("Precio");
+        colPrecio.setCellValueFactory(c -> new SimpleStringProperty(UiFactory.dinero(c.getValue().getPrecio())));
+
+        TableColumn<Producto, Integer> colUnidades = new TableColumn<>("Unidades");
+        colUnidades.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getCantidad()).asObject());
+
+        tabla.getColumns().addAll(colId, colNombre, colCategoria, colPrecio, colUnidades);
+
+        Producto[] activos = inventario.listarProductos();
+        ObservableList<Producto> lista = FXCollections.observableArrayList();
+        for (int i = 0; i < activos.length; i++) {
+            lista.add(activos[i]);
+        }
+        tabla.setItems(lista);
+
+        if (activos.length == 0) {
+            tabla.setPlaceholder(new Label("No hay productos registrados. Use la pestaña 3 para agregar uno."));
+        }
+
+        box.getChildren().add(tabla);
+        return box;
+    }
+
+    private Node vistaFichas() {
+        VBox box = new VBox(14);
+
+        VBox cardGeneral = new VBox(10);
+        cardGeneral.getStyleClass().add("card-pane");
+        cardGeneral.setPadding(new Insets(16));
+
+        Label lblGeneral = new Label("Fichas técnicas por categoría");
+        lblGeneral.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+
+        Button btnAnticaidas = new Button("Equipo Anticaídas");
+        Button btnHardware   = new Button("Hardware de Conexión");
+        Button btnHerram     = new Button("Herramientas Operativas");
+        Button btnProteccion = new Button("Protección Personal");
+
+        btnAnticaidas.getStyleClass().add("icon-btn");
+        btnHardware.getStyleClass().add("icon-btn");
+        btnHerram.getStyleClass().add("icon-btn");
+        btnProteccion.getStyleClass().add("icon-btn");
+
+        HBox filaCategorias = new HBox(10, btnAnticaidas, btnHardware, btnHerram, btnProteccion);
+
+        TextArea areaFicha = new TextArea();
+        areaFicha.setEditable(false);
+        areaFicha.setWrapText(true);
+        areaFicha.setPrefRowCount(5);
+
+        Producto refAnticaidas = new Anticaidas(0, "Ref", 1, 0, true);
+        Producto refHardware   = new HardwareConexion(0, "Ref", 1, 0, true);
+        Producto refHerram     = new Herramientas(0, "Ref", 1, 0, true);
+        Producto refProteccion = new Proteccion(0, "Ref", 1, 0, true);
+
+        btnAnticaidas.setOnAction(e -> areaFicha.setText(refAnticaidas.fichaTecnica()));
+        btnHardware.setOnAction(e -> areaFicha.setText(refHardware.fichaTecnica()));
+        btnHerram.setOnAction(e -> areaFicha.setText(refHerram.fichaTecnica()));
+        btnProteccion.setOnAction(e -> areaFicha.setText(refProteccion.fichaTecnica()));
+
+        cardGeneral.getChildren().addAll(lblGeneral, filaCategorias);
+
+        VBox cardProducto = new VBox(10);
+        cardProducto.getStyleClass().add("card-pane");
+        cardProducto.setPadding(new Insets(16));
+
+        Label lblProd = new Label("Ficha técnica de un producto por ID");
+        lblProd.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+
+        TextField txtId = new TextField();
+        txtId.setPromptText("ID del producto (ej. 1001)");
+        txtId.setMaxWidth(220);
+
+        Button btnBuscar = new Button("Consultar Ficha");
+        btnBuscar.getStyleClass().add("danger-btn");
+
+        HBox filaId = new HBox(10, txtId, btnBuscar);
+        filaId.setAlignment(Pos.CENTER_LEFT);
+
+        btnBuscar.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtId.getText().trim());
+                Producto p = inventario.buscarProducto(id);
+                if (p == null) {
+                    UiFactory.mostrarError("No encontrado", "No existe un producto con ID " + id + ".");
+                    return;
+                }
+                String info = p.getNombre() + " (ID " + p.getId() + ")"
+                        + (p.isActivo() ? "" : " [RETIRADO]") + "\n"
+                        + "Categoría: " + p.getCategoria() + "\n"
+                        + "Precio: " + UiFactory.dinero(p.getPrecio()) + " | Unidades: " + p.getCantidad() + "\n"
+                        + p.fichaTecnica();
+                areaFicha.setText(info);
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("ID inválido", "Ingrese un número entero válido.");
+            }
+        });
+
+        cardProducto.getChildren().addAll(lblProd, filaId);
+        box.getChildren().addAll(cardGeneral, cardProducto, areaFicha);
+        return box;
+    }
+
+    private Node vistaAgregarProducto() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Agregar Producto Nuevo");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        ComboBox<String> comboCategoria = new ComboBox<>();
+        comboCategoria.getItems().addAll(Producto.CATEGORIAS);
+        comboCategoria.setPromptText("Seleccione categoría");
+        comboCategoria.setMaxWidth(280);
+
+        TextField txtNombre = new TextField();
+        txtNombre.setPromptText("Nombre del producto");
+        txtNombre.setMaxWidth(280);
+
+        TextField txtPrecio = new TextField();
+        txtPrecio.setPromptText("Precio unitario");
+        txtPrecio.setMaxWidth(280);
+
+        TextField txtCantidad = new TextField();
+        txtCantidad.setPromptText("Unidades iniciales");
+        txtCantidad.setMaxWidth(280);
+
+        Button btnGuardar = new Button("Guardar Producto");
+        btnGuardar.getStyleClass().add("danger-btn");
+
+        btnGuardar.setOnAction(e -> {
+            String categoria = comboCategoria.getValue();
+            if (categoria == null) {
+                UiFactory.mostrarError("Categoría requerida", "Seleccione una categoría.");
+                return;
+            }
+            try {
+                String nombre = txtNombre.getText().trim();
+                int precio = Integer.parseInt(txtPrecio.getText().trim());
+                int cantidad = Integer.parseInt(txtCantidad.getText().trim());
+
+                Producto nuevo = inventario.agregarProducto(categoria, nombre, precio, cantidad);
+                comboCategoria.setValue(null);
+                txtNombre.clear();
+                txtPrecio.clear();
+                txtCantidad.clear();
+                UiFactory.mostrarInfo("Producto agregado", "Se agregó '" + nuevo.getNombre() + "' con ID " + nuevo.getId() + ".");
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("Datos inválidos", "Precio y unidades deben ser números enteros.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al guardar", ex.getMessage());
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, comboCategoria, txtNombre, txtPrecio, txtCantidad, btnGuardar);
+        return card;
+    }
+
+    private Node vistaActualizarPrecio() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Actualizar Precio de Producto");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtId = new TextField();
+        txtId.setPromptText("ID del producto");
+        txtId.setMaxWidth(260);
+
+        TextField txtPrecio = new TextField();
+        txtPrecio.setPromptText("Nuevo precio");
+        txtPrecio.setMaxWidth(260);
+
+        Button btnActualizar = new Button("Actualizar Precio");
+        btnActualizar.getStyleClass().add("danger-btn");
+
+        btnActualizar.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtId.getText().trim());
+                int precio = Integer.parseInt(txtPrecio.getText().trim());
+                Producto p = inventario.actualizarPrecio(id, precio);
+                txtId.clear();
+                txtPrecio.clear();
+                UiFactory.mostrarInfo("Precio actualizado", "Precio de " + p.getNombre() + " actualizado a " + UiFactory.dinero(p.getPrecio()) + ".");
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("Datos inválidos", "Ingrese números enteros válidos.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al actualizar", ex.getMessage());
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, txtId, txtPrecio, btnActualizar);
+        return card;
+    }
+
+    private Node vistaEntradaUnidades() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Registrar Entrada de Unidades");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtId = new TextField();
+        txtId.setPromptText("ID del producto");
+        txtId.setMaxWidth(260);
+
+        TextField txtCantidad = new TextField();
+        txtCantidad.setPromptText("Unidades que ingresan");
+        txtCantidad.setMaxWidth(260);
+
+        Button btnRegistrar = new Button("Registrar Entrada");
+        btnRegistrar.getStyleClass().add("danger-btn");
+
+        btnRegistrar.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtId.getText().trim());
+                int cantidad = Integer.parseInt(txtCantidad.getText().trim());
+                Producto p = inventario.agregarUnidades(id, cantidad);
+                txtId.clear();
+                txtCantidad.clear();
+                UiFactory.mostrarInfo("Stock actualizado", "Stock de " + p.getNombre() + ": " + p.getCantidad() + " unidades.");
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("Datos inválidos", "Ingrese números enteros válidos.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al registrar", ex.getMessage());
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, txtId, txtCantidad, btnRegistrar);
+        return card;
+    }
+
+    private Node vistaRetirarProducto() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Retirar Producto del Catálogo");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtId = new TextField();
+        txtId.setPromptText("ID del producto a retirar");
+        txtId.setMaxWidth(260);
+
+        Button btnRetirar = new Button("Retirar Producto");
+        btnRetirar.getStyleClass().add("danger-btn");
+
+        btnRetirar.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtId.getText().trim());
+                Producto buscado = inventario.buscarProducto(id);
+                if (buscado == null) {
+                    UiFactory.mostrarError("No encontrado", "No existe un producto con ID " + id + ".");
+                    return;
+                }
+
+                Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+                confirm.setTitle("Confirmar retiro");
+                confirm.setHeaderText("Retirar " + buscado.getNombre());
+                confirm.setContentText("El producto ya no se podrá vender ni prestar. ¿Confirma?");
+                Optional<ButtonType> resp = confirm.showAndWait();
+
+                if (resp.isPresent() && resp.get() == ButtonType.OK) {
+                    Producto retirado = inventario.retirarProducto(id);
+                    txtId.clear();
+                    UiFactory.mostrarInfo("Producto retirado", retirado.getNombre() + " fue retirado del catálogo.");
+                }
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("ID inválido", "Ingrese un número entero válido.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al retirar", ex.getMessage());
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, txtId, btnRetirar);
+        return card;
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\view\VistaPrestamos.java === 
+package view;
+
+import controller.Inventario;
+import controller.Prestamos;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
+import models.Prestamo;
+import models.Producto;
+
+public class VistaPrestamos {
+
+    private final Prestamos prestamos;
+    private final Inventario inventario;
+
+    private int idFacturaActual;
+    private VBox zonaSubvista;
+    private Button tabAnadir;
+    private Button tabDevolver;
+    private Button tabConsultar;
+    private Button tabPendientes;
+
+    public VistaPrestamos(Prestamos prestamos, Inventario inventario) {
+        this.prestamos = prestamos;
+        this.inventario = inventario;
+        this.idFacturaActual = prestamos.generarNuevoIdFactura();
+    }
+
+    public Node getView() {
+        VBox root = new VBox(16);
+        root.setPadding(new Insets(4));
+
+        Label titulo = new Label("Gestión de Préstamos de Equipos");
+        titulo.getStyleClass().add("section-title");
+
+        tabAnadir    = new Button("1. Añadir Préstamo");
+        tabDevolver  = new Button("2. Registrar Devolución");
+        tabConsultar = new Button("3. Consultar Préstamo");
+        tabPendientes = new Button("4. Préstamos Pendientes");
+
+        Button[] tabs = {tabAnadir, tabDevolver, tabConsultar, tabPendientes};
+        for (Button b : tabs) {
+            b.getStyleClass().add("tab-btn");
+        }
+
+        tabAnadir.setOnAction(e -> cambiarPestana(tabAnadir, vistaAnadirPrestamo()));
+        tabDevolver.setOnAction(e -> cambiarPestana(tabDevolver, vistaDevolverPrestamo()));
+        tabConsultar.setOnAction(e -> cambiarPestana(tabConsultar, vistaConsultarPrestamo()));
+        tabPendientes.setOnAction(e -> cambiarPestana(tabPendientes, vistaPendientes()));
+
+        HBox barraPestanas = new HBox(10, tabAnadir, tabDevolver, tabConsultar, tabPendientes);
+        barraPestanas.setAlignment(Pos.CENTER_LEFT);
+
+        zonaSubvista = new VBox(16);
+        VBox.setVgrow(zonaSubvista, Priority.ALWAYS);
+        cambiarPestana(tabAnadir, vistaAnadirPrestamo());
+
+        root.getChildren().addAll(titulo, barraPestanas, zonaSubvista);
+        return root;
+    }
+
+    private void cambiarPestana(Button activa, Node vista) {
+        Button[] tabs = {tabAnadir, tabDevolver, tabConsultar, tabPendientes};
+        for (Button b : tabs) {
+            b.getStyleClass().remove("tab-btn-active");
+        }
+        activa.getStyleClass().add("tab-btn-active");
+        zonaSubvista.getChildren().setAll(vista);
+    }
+
+    private Node vistaAnadirPrestamo() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblFactura = new Label("Factura de préstamo en curso: N° " + idFacturaActual);
+        lblFactura.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtIdCliente = new TextField();
+        txtIdCliente.setPromptText("ID del cliente");
+        txtIdCliente.setMaxWidth(340);
+
+        TextField txtNombre = new TextField();
+        txtNombre.setPromptText("Nombre del cliente");
+        txtNombre.setMaxWidth(340);
+
+        TextField txtContacto = new TextField();
+        txtContacto.setPromptText("Contacto (correo) del cliente");
+        txtContacto.setMaxWidth(340);
+
+        TextField txtDias = new TextField();
+        txtDias.setPromptText("Días de préstamo");
+        txtDias.setMaxWidth(340);
+
+        ComboBox<Producto> comboProductos = new ComboBox<>();
+        comboProductos.setPrefWidth(460);
+        comboProductos.setPromptText("Seleccione un producto");
+        cargarProductos(comboProductos);
+
+        TextField txtCantidad = new TextField();
+        txtCantidad.setPromptText("Cantidad");
+        txtCantidad.setMaxWidth(340);
+
+        Button btnCrear = new Button("Registrar Préstamo");
+        btnCrear.getStyleClass().add("danger-btn");
+
+        Button btnNuevaFactura = new Button("Finalizar Factura y Generar Siguiente");
+        btnNuevaFactura.getStyleClass().add("icon-btn");
+
+        HBox filaBotones = new HBox(12, btnCrear, btnNuevaFactura);
+        filaBotones.setAlignment(Pos.CENTER_LEFT);
+
+        btnCrear.setOnAction(e -> {
+            Producto prod = comboProductos.getValue();
+            if (prod == null) {
+                UiFactory.mostrarError("Producto requerido", "Seleccione un producto.");
+                return;
+            }
+            try {
+                int idCliente = Integer.parseInt(txtIdCliente.getText().trim());
+                String nombre = txtNombre.getText().trim();
+                String contacto = txtContacto.getText().trim();
+                int dias = Integer.parseInt(txtDias.getText().trim());
+                int cantidad = Integer.parseInt(txtCantidad.getText().trim());
+
+                Prestamo nuevo = prestamos.crearPrestamo(
+                        idFacturaActual, idCliente, nombre, contacto, dias, prod.getId(), cantidad
+                );
+
+                txtDias.clear();
+                txtCantidad.clear();
+                cargarProductos(comboProductos);
+                UiFactory.mostrarInfo("Préstamo registrado", textoFicha(nuevo));
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("Datos inválidos", "ID cliente, días y cantidad deben ser números enteros.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al crear préstamo", ex.getMessage());
+            }
+        });
+
+        btnNuevaFactura.setOnAction(e -> {
+            idFacturaActual = prestamos.generarNuevoIdFactura();
+            lblFactura.setText("Factura de préstamo en curso: N° " + idFacturaActual);
+        });
+
+        card.getChildren().addAll(
+                lblFactura, txtIdCliente, txtNombre, txtContacto,
+                txtDias, comboProductos, txtCantidad, filaBotones
+        );
+        return card;
+    }
+
+    private Node vistaDevolverPrestamo() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Registrar Devolución de Equipo");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtIdPrestamo = new TextField();
+        txtIdPrestamo.setPromptText("ID del préstamo a devolver");
+        txtIdPrestamo.setMaxWidth(260);
+
+        Button btnDevolver = new Button("Registrar Devolución");
+        btnDevolver.getStyleClass().add("danger-btn");
+
+        btnDevolver.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtIdPrestamo.getText().trim());
+                Prestamo p = prestamos.registrarDevolucion(id);
+                txtIdPrestamo.clear();
+                UiFactory.mostrarInfo(
+                        "Devolución registrada",
+                        "Se regresaron " + p.getCantidad() + " unidades de "
+                                + inventario.nombreProducto(p.getIdProducto()) + " al inventario."
+                );
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("ID inválido", "Ingrese un número entero válido.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error en devolución", ex.getMessage());
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, txtIdPrestamo, btnDevolver);
+        return card;
+    }
+
+    private Node vistaConsultarPrestamo() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Consultar Préstamo y Factura");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtId = new TextField();
+        txtId.setPromptText("ID del préstamo");
+        txtId.setMaxWidth(260);
+
+        Button btnConsultar = new Button("Consultar");
+        btnConsultar.getStyleClass().add("danger-btn");
+
+        btnConsultar.setOnAction(e -> {
+            try {
+                int id = Integer.parseInt(txtId.getText().trim());
+                Prestamo p = prestamos.buscarPrestamo(id);
+                if (p == null) {
+                    UiFactory.mostrarError("No encontrado", "No existe el préstamo " + id + ".");
+                    return;
+                }
+                UiFactory.mostrarInfo("Detalle Préstamo #" + p.getIdPrestamo(), textoFacturaPrestamo(p.getIdFactura()));
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("ID inválido", "Ingrese un número entero válido.");
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, txtId, btnConsultar);
+        return card;
+    }
+
+    private Node vistaPendientes() {
+        VBox box = new VBox(14);
+        VBox.setVgrow(box, Priority.ALWAYS);
+
+        TableView<Prestamo> tabla = new TableView<>();
+        tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        VBox.setVgrow(tabla, Priority.ALWAYS);
+
+        TableColumn<Prestamo, Integer> colId = new TableColumn<>("ID");
+        colId.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getIdPrestamo()).asObject());
+
+        TableColumn<Prestamo, String> colCliente = new TableColumn<>("Cliente");
+        colCliente.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombreCliente()));
+
+        TableColumn<Prestamo, String> colProducto = new TableColumn<>("Producto");
+        colProducto.setCellValueFactory(c -> new SimpleStringProperty(
+                inventario.nombreProducto(c.getValue().getIdProducto())
+        ));
+
+        TableColumn<Prestamo, Integer> colCantidad = new TableColumn<>("Cantidad");
+        colCantidad.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getCantidad()).asObject());
+
+        TableColumn<Prestamo, String> colDevolucion = new TableColumn<>("Fecha Devolución");
+        colDevolucion.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getFechaDevolucion().toString()));
+
+        TableColumn<Prestamo, String> colEstado = new TableColumn<>("Estado");
+        colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
+
+        tabla.getColumns().addAll(colId, colCliente, colProducto, colCantidad, colDevolucion, colEstado);
+
+        Prestamo[] pendientes = prestamos.prestamosPendientes();
+        ObservableList<Prestamo> lista = FXCollections.observableArrayList();
+        for (int i = 0; i < pendientes.length; i++) {
+            lista.add(pendientes[i]);
+        }
+        tabla.setItems(lista);
+
+        box.getChildren().add(tabla);
+        return box;
+    }
+
+    private void cargarProductos(ComboBox<Producto> combo) {
+        Producto anterior = combo.getValue();
+        combo.getItems().clear();
+
+        Producto[] activos = inventario.listarProductos();
+        for (int i = 0; i < activos.length; i++) {
+            combo.getItems().add(activos[i]);
+        }
+
+        combo.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Producto p) {
+                if (p == null) return "";
+                return p.getId() + " - " + p.getNombre()
+                        + " (" + UiFactory.dinero(p.getPrecio()) + " | Stock: " + p.getCantidad() + ")";
+            }
+
+            @Override
+            public Producto fromString(String s) {
+                return null;
+            }
+        });
+
+        if (anterior != null) {
+            Producto actualizado = inventario.buscarProducto(anterior.getId());
+            if (actualizado != null && actualizado.isActivo()) {
+                combo.setValue(actualizado);
+            }
+        }
+    }
+
+    private String textoFicha(Prestamo p) {
+        long dias = p.getFechaDevolucion().toEpochDay() - p.getFechaPrestamo().toEpochDay();
+        return "PRÉSTAMO #" + p.getIdPrestamo() + " (Factura N° " + p.getIdFactura() + ")\n"
+                + "Cliente: " + p.getNombreCliente() + " (ID: " + p.getIdCliente() + ")\n"
+                + "Contacto: " + p.getContactoCliente() + "\n"
+                + "Fecha préstamo: " + p.getFechaPrestamo() + "\n"
+                + "Devolución: " + p.getFechaDevolucion() + " (después de " + dias + " días)\n"
+                + "Producto: " + inventario.nombreProducto(p.getIdProducto()) + " (x" + p.getCantidad() + ")\n"
+                + "Estado: " + p.getEstado() + "\n"
+                + "Valor: " + UiFactory.dinero(p.getValor());
+    }
+
+    private String textoFacturaPrestamo(int idFactura) {
+        Prestamo[] detalle = prestamos.obtenerPrestamosPorFactura(idFactura);
+        if (detalle.length == 0) {
+            return "No se encontraron préstamos para la factura N° " + idFactura;
+        }
+        Prestamo base = detalle[0];
+        StringBuilder sb = new StringBuilder();
+        sb.append("FACTURA DE PRÉSTAMO N° ").append(idFactura).append("\n");
+        sb.append("Cliente: ").append(base.getNombreCliente()).append(" (ID: ").append(base.getIdCliente()).append(")\n");
+        sb.append("Contacto: ").append(base.getContactoCliente()).append("\n");
+        sb.append("Fecha: ").append(base.getFechaPrestamo()).append("\n");
+        sb.append("--------------------------------------------------\n");
+
+        double total = 0;
+        for (int i = 0; i < detalle.length; i++) {
+            Prestamo p = detalle[i];
+            long dias = p.getFechaDevolucion().toEpochDay() - p.getFechaPrestamo().toEpochDay();
+            sb.append(p.getCantidad()).append("x ").append(inventario.nombreProducto(p.getIdProducto()))
+              .append(" | ").append(dias).append(" días | Vence: ").append(p.getFechaDevolucion())
+              .append(" -> ").append(UiFactory.dinero(p.getValor())).append("\n");
+            total += p.getValor();
+        }
+        sb.append("--------------------------------------------------\n");
+        sb.append("GRAN TOTAL A PAGAR: ").append(UiFactory.dinero(total));
+        return sb.toString();
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\view\VistaVentas.java === 
+package view;
+
+import controller.Inventario;
+import controller.Ventas;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
+import models.Producto;
+import models.Venta;
+
+public class VistaVentas {
+
+    private final Ventas ventas;
+    private final Inventario inventario;
+
+    private int idFacturaActual;
+    private final ObservableList<Venta> itemsFacturaActual = FXCollections.observableArrayList();
+
+    private VBox zonaSubvista;
+    private Button tabNuevaVenta;
+    private Button tabCorreccion;
+    private Button tabHistorial;
+
+    public VistaVentas(Ventas ventas, Inventario inventario) {
+        this.ventas = ventas;
+        this.inventario = inventario;
+        this.idFacturaActual = ventas.generarNuevoIdFactura();
+    }
+
+    public Node getView() {
+        VBox root = new VBox(16);
+        root.setPadding(new Insets(4));
+
+        Label titulo = new Label("Gestión de Ventas y Facturación");
+        titulo.getStyleClass().add("section-title");
+
+        tabNuevaVenta = new Button("1. Nueva Venta");
+        tabCorreccion = new Button("2. Corrección / Devolución");
+        tabHistorial = new Button("3. Historial del Día");
+
+        tabNuevaVenta.getStyleClass().add("tab-btn");
+        tabCorreccion.getStyleClass().add("tab-btn");
+        tabHistorial.getStyleClass().add("tab-btn");
+
+        tabNuevaVenta.setOnAction(e -> {
+            marcarPestana(tabNuevaVenta);
+            zonaSubvista.getChildren().setAll(vistaNuevaVenta());
+        });
+
+        tabCorreccion.setOnAction(e -> {
+            marcarPestana(tabCorreccion);
+            zonaSubvista.getChildren().setAll(vistaCorreccion());
+        });
+
+        tabHistorial.setOnAction(e -> {
+            marcarPestana(tabHistorial);
+            zonaSubvista.getChildren().setAll(vistaHistorial());
+        });
+
+        HBox pestanas = new HBox(10, tabNuevaVenta, tabCorreccion, tabHistorial);
+        pestanas.setAlignment(Pos.CENTER_LEFT);
+
+        zonaSubvista = new VBox(16);
+        VBox.setVgrow(zonaSubvista, Priority.ALWAYS);
+        marcarPestana(tabNuevaVenta);
+        zonaSubvista.getChildren().setAll(vistaNuevaVenta());
+
+        root.getChildren().addAll(titulo, pestanas, zonaSubvista);
+        return root;
+    }
+
+    private void marcarPestana(Button activa) {
+        tabNuevaVenta.getStyleClass().remove("tab-btn-active");
+        tabCorreccion.getStyleClass().remove("tab-btn-active");
+        tabHistorial.getStyleClass().remove("tab-btn-active");
+        activa.getStyleClass().add("tab-btn-active");
+    }
+
+    private Node vistaNuevaVenta() {
+        VBox box = new VBox(16);
+        VBox.setVgrow(box, Priority.ALWAYS);
+
+        VBox formCard = new VBox(12);
+        formCard.getStyleClass().add("card-pane");
+        formCard.setPadding(new Insets(18));
+
+        Label lblFactura = new Label("Factura en curso: N° " + idFacturaActual);
+        lblFactura.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        ComboBox<Producto> comboProductos = new ComboBox<>();
+        comboProductos.setPrefWidth(460);
+        comboProductos.setPromptText("Seleccione un producto");
+        cargarProductos(comboProductos);
+
+        TextField txtCantidad = new TextField();
+        txtCantidad.setPromptText("Cantidad");
+        txtCantidad.setPrefWidth(95);
+
+        Button btnRegistrar = new Button("+ Registrar Producto");
+        btnRegistrar.getStyleClass().add("danger-btn");
+
+        HBox filaCampos = new HBox(12, comboProductos, txtCantidad, btnRegistrar);
+        filaCampos.setAlignment(Pos.CENTER_LEFT);
+
+        formCard.getChildren().addAll(lblFactura, filaCampos);
+
+        TableView<Venta> tabla = new TableView<>();
+        tabla.setItems(itemsFacturaActual);
+        tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        VBox.setVgrow(tabla, Priority.ALWAYS);
+
+        TableColumn<Venta, String> colProducto = new TableColumn<>("Producto");
+        colProducto.setCellValueFactory(c -> new SimpleStringProperty(
+                inventario.nombreProducto(c.getValue().getIdProducto())
+        ));
+
+        TableColumn<Venta, Integer> colCantidad = new TableColumn<>("Cantidad");
+        colCantidad.setCellValueFactory(c -> new SimpleIntegerProperty(
+                c.getValue().getCantidad()
+        ).asObject());
+
+        TableColumn<Venta, String> colSubtotal = new TableColumn<>("Subtotal");
+        colSubtotal.setCellValueFactory(c -> new SimpleStringProperty(
+                UiFactory.dinero(c.getValue().getValor())
+        ));
+
+        tabla.getColumns().addAll(colProducto, colCantidad, colSubtotal);
+
+        HBox barraTotal = new HBox(16);
+        barraTotal.getStyleClass().add("total-box");
+        barraTotal.setPadding(new Insets(14, 20, 14, 20));
+        barraTotal.setAlignment(Pos.CENTER_LEFT);
+
+        Label lblTotal = new Label();
+        lblTotal.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        actualizarTotal(lblTotal);
+
+        Region espacio = new Region();
+        HBox.setHgrow(espacio, Priority.ALWAYS);
+
+        Button btnFinalizar = new Button("Finalizar e Imprimir Factura");
+        btnFinalizar.getStyleClass().add("danger-btn");
+
+        barraTotal.getChildren().addAll(lblTotal, espacio, btnFinalizar);
+
+        btnRegistrar.setOnAction(e -> {
+            Producto prod = comboProductos.getValue();
+            if (prod == null) {
+                UiFactory.mostrarError("Producto requerido", "Seleccione un producto.");
+                return;
+            }
+
+            int cantidad;
+            try {
+                cantidad = Integer.parseInt(txtCantidad.getText().trim());
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("Cantidad inválida", "Ingrese un número entero.");
+                return;
+            }
+
+            try {
+                Venta registrada = ventas.registrarVenta(idFacturaActual, prod.getId(), cantidad);
+                itemsFacturaActual.add(registrada);
+                actualizarTotal(lblTotal);
+                txtCantidad.clear();
+                cargarProductos(comboProductos);
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al registrar venta", ex.getMessage());
+            }
+        });
+
+        btnFinalizar.setOnAction(e -> {
+            if (itemsFacturaActual.isEmpty()) {
+                UiFactory.mostrarError("Factura vacía", "Registre al menos un producto primero.");
+                return;
+            }
+            mostrarFactura(idFacturaActual);
+            itemsFacturaActual.clear();
+            idFacturaActual = ventas.generarNuevoIdFactura();
+            lblFactura.setText("Factura en curso: N° " + idFacturaActual);
+            actualizarTotal(lblTotal);
+        });
+
+        box.getChildren().addAll(formCard, tabla, barraTotal);
+        return box;
+    }
+
+    private void cargarProductos(ComboBox<Producto> combo) {
+        Producto anterior = combo.getValue();
+        combo.getItems().clear();
+
+        Producto[] activos = inventario.listarProductos();
+        for (int i = 0; i < activos.length; i++) {
+            combo.getItems().add(activos[i]);
+        }
+
+        combo.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Producto p) {
+                if (p == null) return "";
+                return p.getId() + " - " + p.getNombre()
+                        + " (" + UiFactory.dinero(p.getPrecio()) + " | Stock: " + p.getCantidad() + ")";
+            }
+
+            @Override
+            public Producto fromString(String s) {
+                return null;
+            }
+        });
+
+        if (anterior != null) {
+            Producto actualizado = inventario.buscarProducto(anterior.getId());
+            if (actualizado != null && actualizado.isActivo()) {
+                combo.setValue(actualizado);
+            }
+        }
+    }
+
+    private void actualizarTotal(Label lblTotal) {
+        long suma = 0;
+        for (int i = 0; i < itemsFacturaActual.size(); i++) {
+            suma += itemsFacturaActual.get(i).getValor();
+        }
+        lblTotal.setText("Total Factura: " + UiFactory.dinero(suma));
+    }
+
+    private void mostrarFactura(int idFactura) {
+        Venta[] detalle = ventas.obtenerVentasPorFactura(idFactura);
+        if (detalle.length == 0) {
+            UiFactory.mostrarInfo("Factura N° " + idFactura, "No hay registros para esta factura.");
+            return;
+        }
+
+        StringBuilder texto = new StringBuilder();
+        texto.append("FACTURA DE VENTA N° ").append(idFactura).append("\n");
+        texto.append("Fecha: ").append(detalle[0].getFecha()).append("\n");
+        texto.append("--------------------------------------------\n");
+
+        long granTotal = 0;
+        for (int i = 0; i < detalle.length; i++) {
+            Venta v = detalle[i];
+            String nombre = inventario.nombreProducto(v.getIdProducto());
+            texto.append(v.getCantidad()).append("x ").append(nombre)
+                 .append(" -> ").append(UiFactory.dinero(v.getValor())).append("\n");
+            granTotal += v.getValor();
+        }
+
+        texto.append("--------------------------------------------\n");
+        texto.append("TOTAL A PAGAR: ").append(UiFactory.dinero(granTotal));
+
+        UiFactory.mostrarInfo("Factura de Venta N° " + idFactura, texto.toString());
+    }
+
+    private Node vistaCorreccion() {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("card-pane");
+        card.setPadding(new Insets(20));
+
+        Label lblTitulo = new Label("Registrar Corrección o Devolución");
+        lblTitulo.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+
+        TextField txtIdProducto = new TextField();
+        txtIdProducto.setPromptText("ID del producto");
+        txtIdProducto.setMaxWidth(260);
+
+        TextField txtCantidad = new TextField();
+        txtCantidad.setPromptText("Cantidad a corregir");
+        txtCantidad.setMaxWidth(260);
+
+        Button btnCorregir = new Button("Registrar Corrección");
+        btnCorregir.getStyleClass().add("danger-btn");
+
+        btnCorregir.setOnAction(e -> {
+            try {
+                int idProducto = Integer.parseInt(txtIdProducto.getText().trim());
+                int cantidad = Integer.parseInt(txtCantidad.getText().trim());
+
+                Venta correccion = ventas.registrarCorreccion(idProducto, cantidad);
+                txtIdProducto.clear();
+                txtCantidad.clear();
+
+                UiFactory.mostrarInfo(
+                        "Corrección registrada",
+                        "Se regresaron " + correccion.getCantidad() + "x "
+                                + inventario.nombreProducto(correccion.getIdProducto())
+                                + " (-" + UiFactory.dinero(correccion.getValor()) + ")."
+                );
+            } catch (NumberFormatException ex) {
+                UiFactory.mostrarError("Datos inválidos", "Ingrese números enteros válidos.");
+            } catch (RuntimeException ex) {
+                UiFactory.mostrarError("Error al corregir", ex.getMessage());
+            }
+        });
+
+        card.getChildren().addAll(lblTitulo, txtIdProducto, txtCantidad, btnCorregir);
+        return card;
+    }
+
+    private Node vistaHistorial() {
+        VBox box = new VBox(14);
+        VBox.setVgrow(box, Priority.ALWAYS);
+
+        TableView<Venta> tabla = new TableView<>();
+        tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        VBox.setVgrow(tabla, Priority.ALWAYS);
+
+        TableColumn<Venta, Integer> colId = new TableColumn<>("ID");
+        colId.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getIdVenta()).asObject());
+
+        TableColumn<Venta, Integer> colFactura = new TableColumn<>("Factura");
+        colFactura.setCellValueFactory(c -> new SimpleIntegerProperty(c.getValue().getIdFactura()).asObject());
+
+        TableColumn<Venta, String> colTipo = new TableColumn<>("Tipo");
+        colTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipo()));
+
+        TableColumn<Venta, String> colProducto = new TableColumn<>("Producto");
+        colProducto.setCellValueFactory(c -> new SimpleStringProperty(
+                inventario.nombreProducto(c.getValue().getIdProducto())
+        ));
+
+        TableColumn<Venta, Integer> colCantidad = new TableColumn<>("Cantidad");
+        colCantidad.setCellValueFactory(c -> new SimpleIntegerProperty(
+                c.getValue().getCantidadConSigno()
+        ).asObject());
+
+        TableColumn<Venta, String> colTotal = new TableColumn<>("Total");
+        colTotal.setCellValueFactory(c -> new SimpleStringProperty(
+                UiFactory.dinero(c.getValue().getValorConSigno())
+        ));
+
+        tabla.getColumns().addAll(colId, colFactura, colTipo, colProducto, colCantidad, colTotal);
+
+        Venta[] hoy = ventas.historialDelDia();
+        ObservableList<Venta> filas = FXCollections.observableArrayList();
+        for (int i = 0; i < hoy.length; i++) {
+            filas.add(hoy[i]);
+        }
+        tabla.setItems(filas);
+
+        Label lblTotalDia = new Label("Total neto del día: " + UiFactory.dinero(ventas.gananciasDelDia()));
+        lblTotalDia.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+
+        box.getChildren().addAll(tabla, lblTotalDia);
+        return box;
+    }
+}
+=== C:\Users\juanc\CumbreApp\src\main\java\view_consola\Consola.java === 
+package view_consola;
+
+import java.util.Scanner;
+
+
+
+// Esta es una clase "plantilla" para no tener que estar escribiendo lo mismo solo se llama la clase y yap
+
+public class Consola {
+
+    private final Scanner sc;
+
+    public Consola(Scanner sc) {
+        this.sc = sc;
+    }
+
+    public int leerEntero(String mensaje) {
+        if(!mensaje.isEmpty()) {
+            System.out.println(mensaje);
+        }
+        while (!sc.hasNextInt()) {
+            sc.next();
+            System.out.println("Debe ingresar un numero entero:");
+        }
+        int valor = sc.nextInt();
+        sc.nextLine(); // limpia el enter
+        return valor;
+    }
+    public String leerTexto(String mensaje) {
+        System.out.println(mensaje);
+        String texto = sc.nextLine().trim();
+        while(texto.isEmpty()) {
+            System.out.println("Este campo no puede estar vacío:");
+            texto = sc.nextLine().trim();
+        }
+        return texto;
+    }
+    public boolean confirmar(String mensaje) {
+        return leerEntero(mensaje + " 1=Sí, 0=No: ") == 1;
+    }
+
+    public void titulo(String texto) {
+        System.out.println("\n=====================================");
+        System.out.println("  " + texto);
+        System.out.println("=====================================");
+    }
+
+    public void error(String mensaje) {
+        System.out.println("\n[!] " + mensaje);
+    }
+
+    public static String dinero(double valor) {
+        if(valor < 0) {
+            return String.format("-$%,.0f", -valor);
+        }
+        return String.format("$%,.0f", valor);
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\java\view_consola\MenuFinalizarDia.java === 
+package view_consola;
+
+import controller.FinalizarDia;
+
+public class MenuFinalizarDia {
+
+    private final FinalizarDia finalizarDia;
+    private final Consola consola;
+
+    public MenuFinalizarDia(FinalizarDia finalizarDia, Consola consola) {
+        this.finalizarDia = finalizarDia;
+        this.consola = consola;
+    }
+
+    public boolean mostrar() {
+        try {
+            System.out.println("\n==================================");
+            System.out.println("          CIERRE DEL DÍA");
+            System.out.println("==================================");
+            System.out.println("Fecha: " + finalizarDia.getFecha());
+            System.out.println("Ganancias por ventas: " + Consola.dinero(finalizarDia.gananciasVentas()));
+            System.out.println("Ventas y correcciones registradas: " + finalizarDia.movimientosVentas());
+            System.out.println("Ganancias por préstamos: " + Consola.dinero(finalizarDia.gananciasPrestamos()));
+            System.out.println("Préstamos registrados: " + finalizarDia.prestamosRegistrados());
+            System.out.println("----------------------------------");
+            System.out.println("Ganancias totales: " + Consola.dinero(finalizarDia.gananciasTotales()));
+            System.out.println("Movimientos totales: " + finalizarDia.movimientosTotales());
+            System.out.println("==================================");
+        } catch(RuntimeException e) {
+            consola.error(e.getMessage());
+        }
+
+        if (consola.confirmar("¿Desea cerrar el programa?")) {
+            System.out.println("Cierre de jornada finalizado.");
+            return true;
+        }
+        System.out.println("Se canceló el cierre.");
+        return false;
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\java\view_consola\MenuInventario.java === 
+package view_consola;
+
+import controller.Inventario;
+import models.Producto;
+
+public class MenuInventario {
+
+    private final Inventario inventario;
+    private final Consola consola;
+
+
+
+    public MenuInventario(Inventario inventario, Consola consola) {
+        this.inventario = inventario;
+        this.consola = consola;
+    }
+
+    public void mostrar() {
+        int op;
+        do {
+            consola.titulo("  CATÁLOGO E INVENTARIO");
+            System.out.println("""
+                    
+                    1. Ver catálogo e inventario
+                    2. Ver ficha técnica de un producto o en general
+                    3. Agregar un producto nuevo
+                    4. Actualizar el precio de un producto
+                    5. Registrar entrada de unidades
+                    6. Retirar un producto del catálogo
+                    7. Volver al menú principal
+                    """);
+            System.out.println("=====================================");
+
+            op = consola.leerEntero("");
+            try {
+                switch (op) {
+                    case 1: verInventario(); break;
+                    case 2: verFicha(); break;
+                    case 3: agregarProducto(); break;
+                    case 4: actualizarPrecio(); break;
+                    case 5: agregarUnidades(); break;
+                    case 6: retirarProducto(); break;
+                    case 7: System.out.println("Regresando al menú principal...\n"); break;
+                    default: System.out.println("Opción inválida.");
+                }
+            } catch (RuntimeException e) {
+                consola.error(e.getMessage());
+            }
+        } while (op != 7);
+    }
+
+    private void verInventario() {
+        Producto[] productos = inventario.listarProductos();
+        System.out.println("\n==========================================================================================");
+        System.out.println("                              CATÁLOGO E INVENTARIO ACTUAL");
+        System.out.println("==========================================================================================");
+
+        if (productos.length == 0) {
+            System.out.println("No hay productos registrados. Use la opción 3 para agregar uno.");
+        }
+
+
+        for(int i = 0; i < productos.length; i++) {
+            Producto p = productos[i];
+            System.out.printf("ID: %d | %-42s | %-17s | %12s | Unidades: %d%n",
+                    p.getId(), p.getNombre(), p.getCategoria(), Consola.dinero(p.getPrecio()), p.getCantidad());
+        }
+        System.out.println("==========================================================================================");
+    }
+
+    private void verFicha() {
+        int caso =consola.leerEntero("Ingrese 0 si desea consultar las fichas técnicas en general o 1 si desa consultar la ficha de un producto");
+        switch (caso){
+            case 0:
+                String [][] matriz = new String[2][2];
+                matriz[0][0]="Categoría: Equipo Anticaídas. " +
+                        "Función principal: Prevenir descensos bruscos, absorber impactos " +
+                        "y garantizar soporte continuo durante trabajos exhaustivos en alturas.";
+                matriz[0][1]="Categoría: Hardware de Conexión. " +
+                        "Función principal: Proveer puntos de anclaje confiables " +
+                        "y articular los distintos componentes de los sistemas de seguridad.";
+                matriz[1][0]="Categoría: Herramientas Operativas. " +
+                        "Función principal: Facilitar la ejecución manual de tareas de instalación, " +
+                        "ensamble y mantenimiento, optimizando el esfuerzo físico del usuario.";
+                matriz[1][1]="Categoría: Protección Personal. " +
+                        "Función principal: Mitigar el riesgo de lesiones " +
+                        "y salvaguardar la integridad física del operario frente a riesgos laborales generales.";
+
+                System.out.println("        [EQUIPO ANTICAIDAS]     |    [HARDWARE DE CONEXIÓN]");
+                System.out.println("--------------------------------------------");
+                System.out.println("    [HERRAMIENTAS OPERATIVAS]   |    [PROTECCIÓN PERSONAL]");
+
+
+                int i=consola.leerEntero("Ingrese la fila de que ficha técnica quiere consultar (de 0 a 1): ");
+                int j=consola.leerEntero("Ingrese la columna de que ficha técnica quiere consultar (de 0 a 1): ");
+                if (i>1 || j>1 || i<0 || j<0){
+                    System.out.println(" NÚMERO INVÁLIDO"); }
+                else{
+                    System.out.println(matriz[i][j]);}
+                break;
+            case 1:
+
+                int id = consola.leerEntero("Ingrese el ID del producto:");
+                Producto p = inventario.buscarProducto(id);
+
+                if (p == null) {
+                    System.out.println("No existe un producto con ID " + id + ".");
+                    return;
+                }
+                System.out.println("\n" + p.getNombre() + " (ID " + p.getId() + ")"
+                        + (p.isActivo() ? "" : "  [RETIRADO]"));
+                System.out.println("Precio: " + Consola.dinero(p.getPrecio()) + " | Unidades: " + p.getCantidad());
+                System.out.println(p.fichaTecnica());
+
+                break;
+
+            default:
+                System.out.println("INGRESA UNA OPCIÓN VÁLIDA");}
+    }
+
+    private void agregarProducto() {
+        System.out.println("Categorías disponibles:");
+        for (int i = 0; i < Producto.CATEGORIAS.length; i++) {
+            System.out.println((i + 1) + ". " + Producto.CATEGORIAS[i]);
+        }
+        int opcion = consola.leerEntero("Seleccione la categoría:");
+        if (opcion < 1 || opcion > Producto.CATEGORIAS.length) {
+            consola.error("Categoría inválida.");
+            return;
+        }
+        String nombre = consola.leerTexto("Nombre del producto:");
+        int precio = consola.leerEntero("Precio unitario:");
+        int cantidad = consola.leerEntero("Unidades iniciales:");
+
+        Producto nuevo = inventario.agregarProducto(Producto.CATEGORIAS[opcion - 1], nombre, precio, cantidad);
+        System.out.println("Producto agregado con ID " + nuevo.getId() + ".");
+    }
+
+    private void actualizarPrecio() {
+        int id = consola.leerEntero("Ingrese el ID del producto:");
+        int precio = consola.leerEntero("Nuevo precio:");
+        Producto p = inventario.actualizarPrecio(id, precio);
+        System.out.println("Precio de " + p.getNombre() + " actualizado a " + Consola.dinero(p.getPrecio()) + ".");
+    }
+
+    private void agregarUnidades() {
+        int id = consola.leerEntero("Ingrese el ID del producto:");
+        int cantidad = consola.leerEntero("Unidades que ingresan:");
+        Producto p = inventario.agregarUnidades(id, cantidad);
+        System.out.println("Stock de " + p.getNombre() + " actualizado: " + p.getCantidad() + " unidades.");
+    }
+
+    private void retirarProducto() {
+        int id = consola.leerEntero("Ingrese el ID del producto a retirar:");
+        if (consola.confirmar("El producto ya no se podrá vender ni prestar. ¿Confirma?")) {
+            Producto p = inventario.retirarProducto(id);
+            System.out.println(p.getNombre() + " fue retirado del catálogo.");
+        }
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\java\view_consola\MenuPrestamos.java === 
+package view_consola;
+
+import controller.Inventario;
+import controller.Prestamos;
+import models.Prestamo;
+
+
+public class MenuPrestamos {
+
+    private final Prestamos prestamos;
+    private final Inventario inventario;
+    private final Consola consola;
+
+    public MenuPrestamos(Prestamos prestamos, Inventario inventario, Consola consola) {
+        this.prestamos = prestamos;
+        this.inventario = inventario;
+        this.consola = consola;
+    }
+
+    public void mostrar() {
+        int op;
+        do {
+            consola.titulo("     MENÚ DE PRÉSTAMOS");
+            System.out.println("""
+                    Seleccione una opción para continuar:
+                    
+                    1. Añadir un préstamo
+                    2. Registrar devolución de equipo
+                    3. Consultar un préstamo
+                    4. Ver préstamos pendientes
+                    5. Volver al menú principal
+                    """);
+            System.out.println("=====================================");
+
+            op = consola.leerEntero("");
+
+            try {
+                switch (op) {
+                    case 1:
+                        anadirPrestamo();
+                        break;
+                    case 2:
+                        registrarDevolucion();
+                        break;
+                    case 3:
+                        consultarPrestamo();
+                        break;
+                    case 4:
+                        verPendientes();
+                        break;
+                    case 5:
+                        System.out.println("Regresando al menú principal...\n");
+                        break;
+                    default:
+                        System.out.println("Opción inválida. Ingrese una nueva opción.");
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } while(op != 5);
+    }
+
+    private void anadirPrestamo() {
+        boolean otra = true;
+        int idFactura = prestamos.generarNuevoIdFactura();
+        while(otra) {
+            int idCliente = consola.leerEntero("Ingrese el ID del cliente:");
+            String nombre = consola.leerTexto("Ingrese el nombre del cliente:");
+            String contacto = consola.leerTexto("Ingrese el contacto (correo) del cliente:");
+            int dias = consola.leerEntero("Ingrese los días de préstamo:");
+            int idProducto = consola.leerEntero("Ingrese la ID del producto:");
+            int cantidad = consola.leerEntero("Ingrese la cantidad del producto:");
+
+            Prestamo nuevo = prestamos.crearPrestamo(idFactura, idCliente, nombre, contacto, dias, idProducto, cantidad);
+            System.out.println("\n¡Préstamo registrado exitosamente!");
+            System.out.println(ficha(nuevo));
+            otra = consola.confirmar("\n¿Desea registrar otro producto?");
+        }
+    }
+
+    private void imprimirFactura(int idFactura) {
+        Prestamo[] detalle = prestamos.obtenerPrestamosPorFactura(idFactura);
+        if (detalle.length == 0) {
+            System.out.println("No se encontraron préstamos para la factura N° " + idFactura);
+            return;
+        }
+
+        Prestamo clienteInfo = detalle[0];
+
+        System.out.println("\n==========================================================================================");
+        System.out.println("                            FACTURA DE PRÉSTAMO N° " + idFactura);
+        System.out.println("==========================================================================================");
+        System.out.printf(" CLIENTE: %-30s | ID CLIENTE: %d%n", clienteInfo.getNombreCliente(), clienteInfo.getIdCliente());
+        System.out.printf(" CONTACTO: %-29s | FECHA FACTURA: %s%n", clienteInfo.getContactoCliente(), clienteInfo.getFechaPrestamo());
+        System.out.println("------------------------------------------------------------------------------------------");
+        System.out.printf("%-6s | %-32s | %-6s | %-6s | %-12s | %s%n",
+                "ID FACT", "PRODUCTO", "CANT", "DÍAS", "DEVOLUCIÓN", "VALOR TOTAL");
+        System.out.println("------------------------------------------------------------------------------------------");
+
+        double granTotal = 0;
+        for (Prestamo p : detalle) {
+            String nombreProd = inventario.nombreProducto(p.getIdProducto());
+            long dias = p.getFechaDevolucion().toEpochDay() - p.getFechaPrestamo().toEpochDay();
+            String textoDevolucion = p.getFechaDevolucion() + " (después de " + dias + " días)";
+
+            System.out.printf("#%-5d | %-32s | %-6d | %-6d | %-12s | %s%n",
+                    p.getIdPrestamo(), nombreProd, p.getCantidad(), dias,
+                    p.getFechaDevolucion(), Consola.dinero(p.getValor()));
+            granTotal += p.getValor();
+        }
+
+        System.out.println("------------------------------------------------------------------------------------------");
+        System.out.printf("GRAN TOTAL A PAGAR: %68s%n", Consola.dinero(granTotal));
+        System.out.println("==========================================================================================\n");
+    }
+
+    private void registrarDevolucion() {
+        int id = consola.leerEntero("Ingrese el ID del préstamo a devolver:");
+        Prestamo p = prestamos.registrarDevolucion(id);
+        System.out.println("Devolución exitosa. Se regresaron " + p.getCantidad() + " unidades de "
+                + inventario.nombreProducto(p.getIdProducto()) + " al inventario.");
+    }
+
+    private void consultarPrestamo() {
+        int id = consola.leerEntero("Ingrese el ID del préstamo:");
+        Prestamo p = prestamos.buscarPrestamo(id);
+        if (p == null) {
+            System.out.println("No existe el préstamo " + id + ".");
+        } else {
+            imprimirFactura(p.getIdFactura());
+        }
+    }
+
+    private void verPendientes() {
+        Prestamo[] pendientes = prestamos.prestamosPendientes();
+        System.out.println("\n========================== PRÉSTAMOS PENDIENTES ==========================");
+        if (pendientes.length == 0) {
+            System.out.println("No hay préstamos pendientes.");
+        }
+        for (int i = 0; i < pendientes.length; i++) {
+            Prestamo p = pendientes[i];
+            System.out.printf("#%-4d %-22s %-35s x%-3d hasta %s  [%s]%n",
+                    p.getIdPrestamo(), p.getNombreCliente(), inventario.nombreProducto(p.getIdProducto()),
+                    p.getCantidad(), p.getFechaDevolucion(), p.getEstado());
+        }
+        System.out.println("==========================================================================");
+    }
+
+    private String ficha(Prestamo p) {
+        return "\n=================================================\n" +
+                "                  PRÉSTAMO " + p.getIdPrestamo() + "\n" +
+                "=================================================\n" +
+                "Cliente: " + p.getNombreCliente() + " (ID: " + p.getIdCliente() + ")\n" +
+                "Contacto: " + p.getContactoCliente() + "\n" +
+                "Fecha del préstamo: " + p.getFechaPrestamo() + "\n" +
+                "Fecha límite devolución: " + p.getFechaDevolucion() + "\n" +
+                "Producto: " + inventario.nombreProducto(p.getIdProducto()) + " (ID: " + p.getIdProducto() + ")\n" +
+                "Cantidad: " + p.getCantidad() + "\n" +
+                "Estado préstamo: " + p.getEstado() + "\n" +
+                "=================================================\n" +
+                "Valor total préstamo: " + Consola.dinero(p.getValor()) + "\n" +
+                "=================================================";
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\java\view_consola\MenuPrincipal.java === 
+package view_consola;
+
+public class MenuPrincipal {
+
+    private final Consola consola;
+    private final MenuInventario menuInventario;
+    private final MenuPrestamos menuPrestamos;
+    private final MenuVentas menuVentas;
+    private final MenuFinalizarDia menuFinalizarDia;
+
+    public MenuPrincipal(Consola consola, MenuInventario menuInventario, MenuPrestamos menuPrestamos,
+                         MenuVentas menuVentas, MenuFinalizarDia menuFinalizarDia) {
+        this.consola = consola;
+        this.menuInventario = menuInventario;
+        this.menuPrestamos = menuPrestamos;
+        this.menuVentas = menuVentas;
+        this.menuFinalizarDia = menuFinalizarDia;
+    }
+    public void mostrar() {
+        System.out.println("Bienvenido a CumbreApp, el sistema de gestión de Cumbre Colombia");
+        boolean salir = false;
+
+        while(!salir) {
+            consola.titulo("         MENÚ PRINCIPAL");
+            System.out.println("""
+                    Seleccione una opción para continuar:
+
+                    1. Catálogo e inventario de productos.
+                    2. Menú de préstamos.
+                    3. Menú de ventas.
+                    4. Finalizar la jornada.
+                    """);
+            System.out.println("=====================================");
+
+            switch (consola.leerEntero("")) {
+                case 1: menuInventario.mostrar(); break;
+                case 2: menuPrestamos.mostrar(); break;
+                case 3: menuVentas.mostrar(); break;
+                case 4: salir = menuFinalizarDia.mostrar(); break;
+                default: System.out.println("Opción inválida, ingrese de nuevo.");
+            }
+        }
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\java\view_consola\MenuVentas.java === 
+package view_consola;
+
+import controller.Inventario;
+import controller.Ventas;
+import models.Venta;
+
+public class MenuVentas {
+    private final Ventas ventas;
+    private final Inventario inventario;
+    private final Consola consola;
+
+    public MenuVentas(Ventas ventas, Inventario inventario, Consola consola) {
+        this.ventas = ventas;
+        this.inventario = inventario;
+        this.consola = consola;
+    }
+
+    public void mostrar() {
+        int op;
+        do {
+            consola.titulo("       MENÚ DE VENTAS");
+            System.out.println("""
+                    Seleccione una opción:
+
+                    1. Añadir venta nueva del día.
+                    2. Registrar corrección o devolución.
+                    3. Consultar historial del día.
+                    4. Volver al menú principal.
+                    """);
+            System.out.println("=====================================");
+
+            op = consola.leerEntero("");
+            try {
+                switch (op) {
+                    case 1: registrarVenta(); break;
+                    case 2: registrarCorreccion(); break;
+                    case 3: verHistorial(); break;
+                    case 4: System.out.println("Regresando al menú principal...\n"); break;
+                    default: System.out.println("Opción inválida.");
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } while (op != 4);
+    }
+
+    private void registrarVenta() {
+
+        int idFactura = ventas.generarNuevoIdFactura();
+        boolean otra = true;
+        while (otra){
+            int idProducto = consola.leerEntero("Ingrese el ID del producto:");
+            int cantidad = consola.leerEntero("Ingrese la cantidad solicitada:");
+
+            Venta venta = ventas.registrarVenta(idFactura, idProducto, cantidad);
+            System.out.println("\nVenta registrada exitosamente.");
+            System.out.println("Resumen: " + venta.getCantidad() + "x "
+                    + inventario.nombreProducto(idProducto) + " -> " + Consola.dinero(venta.getValor()));
+
+            otra = consola.confirmar("\n¿Desea registrar otro producto?");
+        }
+        imprimirFactura(idFactura);
+    }
+
+    private void imprimirFactura(int idFactura) {
+        Venta[] detalle = ventas.obtenerVentasPorFactura(idFactura);
+        if (detalle.length == 0) return;
+
+        System.out.println("\n==========================================================");
+        System.out.println("                  FACTURA DE VENTA N° " + idFactura);
+        System.out.println("                  Fecha: " + detalle[0].getFecha());
+        System.out.println("==========================================================");
+
+        long granTotal = 0;
+        for (Venta v : detalle) {
+            String nombreProd = inventario.nombreProducto(v.getIdProducto());
+            System.out.printf("%-30s | Cant: %2d | Subtotal: %s%n",
+                    nombreProd, v.getCantidad(), Consola.dinero(v.getValor()));
+            granTotal += v.getValor();
+        }
+
+        System.out.println("----------------------------------------------------------");
+        System.out.printf("TOTAL A PAGAR: %37s%n", Consola.dinero(granTotal));
+        System.out.println("==========================================================\n");
+    }
+
+    private void registrarCorreccion() {
+        int idProducto = consola.leerEntero("Ingrese el ID del producto:");
+        int cantidad = consola.leerEntero("Ingrese la cantidad que debe corregirse (si ingresó 5 y eran 3 ingrese 2):");
+
+        Venta correccion = ventas.registrarCorreccion(idProducto, cantidad);
+        System.out.println("\n¡Corrección registrada exitosamente!");
+        System.out.println("Resumen: se regresaron " + correccion.getCantidad() + "x "
+                + inventario.nombreProducto(idProducto) + " -> -" + Consola.dinero(correccion.getValor()));
+    }
+
+
+    private void verHistorial() {
+        Venta[] historial = ventas.historialDelDia();
+        System.out.println("\n==========================================================================================");
+        System.out.println("                                HISTORIAL DE VENTAS DEL DÍA");
+        System.out.println("==========================================================================================");
+        if (historial.length == 0) {
+            System.out.println("No se han registrado ventas hoy.");
+        }
+        for (int i = 0; i < historial.length; i++) {
+            Venta v = historial[i];
+            System.out.printf("%-10s | Factura: %d | ID: %d | Producto: %-42s | Cantidad: %d | Total: %s%n",
+                    v.getTipo(), v.getIdFactura(), v.getIdProducto(), inventario.nombreProducto(v.getIdProducto()),
+                    v.getCantidad(), Consola.dinero(v.getValorConSigno()));
+        }
+        System.out.println("==========================================================================================");
+    }
+}=== C:\Users\juanc\CumbreApp\src\main\resources\styles.css === 
+/* Configuraciones tema oscuro (predeterminado) y claro */
+
+.root-pane, .root-pane.dark-theme {
+    -bg-main: #09090b;
+    -bg-sidebar: #111114;
+    -bg-header: #111114;
+    -bg-card: #18181b;
+    -bg-input: #27272a;
+    -border-color: #27272a;
+    -text-primary: #fafafa;
+    -text-muted: #a1a1aa;
+    -accent-gold: #f7be57;
+    -accent-red: #b91c1c;
+    -btn-hover: #27272a;
+
+    -fx-background-color: -bg-main;
+    -fx-font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.root-pane.light-theme {
+    -bg-main: #f4f4f5;
+    -bg-sidebar: #ffffff;
+    -bg-header: #ffffff;
+    -bg-card: #ffffff;
+    -bg-input: #f8fafc;
+    -border-color: #e4e4e7;
+    -text-primary: #0f172a;
+    -text-muted: #64748b;
+    -accent-gold: #d97706;
+    -accent-red: #b91c1c;
+    -btn-hover: #f1f5f9;
+
+    -fx-background-color: -bg-main;
+}
+
+/* --- TOP BAR --- */
+.top-bar {
+    -fx-background-color: -bg-header;
+    -fx-border-color: transparent transparent -border-color transparent;
+    -fx-border-width: 1;
+}
+
+.header-title {
+    -fx-text-fill: -text-primary;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+/* --- SIDEBAR --- */
+.sidebar {
+    -fx-background-color: -bg-sidebar;
+    -fx-border-color: transparent -border-color transparent transparent;
+    -fx-border-width: 1;
+}
+
+.nav-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -text-primary;
+    -fx-font-size: 14px;
+    -fx-padding: 11 14;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.nav-btn:hover {
+    -fx-background-color: -btn-hover;
+}
+
+.nav-btn-active {
+    -fx-background-color: -accent-red;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+
+.nav-btn-active:hover {
+    -fx-background-color: #991b1b;
+}
+
+/* --- ÁREA DE CONTENIDO Y TARJETAS --- */
+.content-area {
+    -fx-background-color: -bg-main;
+}
+
+.card-pane {
+    -fx-background-color: -bg-card;
+    -fx-background-radius: 12;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+}
+
+.section-title {
+    -fx-text-fill: -text-primary;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.muted-label {
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 13px;
+}
+
+/* --- BOTONES E INPUTS --- */
+.icon-btn, .theme-toggle {
+    -fx-background-color: -bg-card;
+    -fx-text-fill: -text-primary;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 6 12;
+    -fx-cursor: hand;
+}
+
+.icon-btn:hover, .theme-toggle:hover {
+    -fx-background-color: -btn-hover;
+}
+
+.primary-btn {
+    -fx-background-color: -accent-gold;
+    -fx-text-fill: #09090b;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.danger-btn {
+    -fx-background-color: -accent-red;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.text-field, .combo-box {
+    -fx-background-color: -bg-input;
+    -fx-text-fill: -text-primary;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 8 10;
+}
+
+.label {
+    -fx-text-fill: -text-primary;
+}
+
+/* --- TABLAS --- */
+.table-view {
+    -fx-background-color: -bg-card;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: -bg-sidebar;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: -text-muted;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: -bg-card;
+    -fx-text-fill: -text-primary;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: -bg-main;
+}
+
+.tab-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 14;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.tab-btn:hover {
+    -fx-background-color: -btn-hover;
+    -fx-text-fill: -text-primary;
+}
+
+.tab-btn-active {
+    -fx-background-color: -bg-input;
+    -fx-text-fill: -text-primary;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.total-box {
+    -fx-background-color: -bg-card;
+    -fx-background-radius: 10;
+    -fx-border-color: -border-color;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: -accent-red;
+    -fx-text-fill: #ffffff;
+}

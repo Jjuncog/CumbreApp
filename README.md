@@ -14,7 +14,6 @@ Este repositorio contiene el código fuente de CumbreApp, un aplicativo desarrol
 
 | Nombre Completo | Documento | Correo Electrónico |
 | :--- | :--- | :--- |
-| Julian Camilo Zamora Escobar | TI 1013123929 | jzamorae@unal.edu.co |
 | María José Infante Avellaneda | CC 1000574372 | mainfantea@unal.edu.co |
 | Juan David Cuvides Garzon | CC 1013101334 | jcuvides@unal.edu.co |
 | Juan Sebastian Junco Gonzalez | TI 1031817684 | jjuncog@unal.edu.co |

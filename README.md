@@ -22,7 +22,7 @@ Este repositorio contiene el código fuente de CumbreApp, un aplicativo desarrol
 
 ## Estado del Proyecto
 
-El proyecto se encuentra actualmente en su **Entrega 3**. Durante esta fase se migró el aplicativo hacia una interfaz gráfica de escritorio desarrollada en **JavaFX** y gestionada con **Maven**, manteniendo organizada la arquitectura del código en los paquetes `app`, `comp`, `controller`, `models`, `view` (vistas gráficas en JavaFX) y `view_consola` (vistas de referencia de la entrega anterior). Actualmente permite navegar entre los módulos de inventario, ventas, préstamos y cierre de jornada, alternando dinámicamente entre tema oscuro y tema claro.
+El proyecto se encuentra actualmente en su **Entrega 3**. Durante esta fase se migró el aplicativo hacia una interfaz gráfica de escritorio desarrollada en **JavaFX** y gestionada con **Maven**, manteniendo organizada la arquitectura del código en los paquetes `app`, `comp`, `controller`, `models`, `view` (vistas gráficas en JavaFX). Actualmente permite navegar entre los módulos de inventario, ventas, préstamos y cierre de jornada, alternando dinámicamente entre tema oscuro y tema claro.
 
 ## Instrucciones de Ejecución
 
